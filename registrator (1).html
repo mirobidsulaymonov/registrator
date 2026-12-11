@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Universitet o‘quv bo‘limi — Registrator</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Tahoma,sans-serif}
+[hidden]{display:none!important}
+body{display:flex;height:100vh;height:100dvh;background:#f4f7f6;overflow:hidden;color:#333}
+button,input,select{font-family:inherit}
+.sidebar{width:260px;background:#0056b3;color:#fff;display:flex;flex-direction:column;flex-shrink:0}
+.logo{padding:20px;text-align:center;font-size:1.1rem;font-weight:bold;background:#004494;letter-spacing:1px}
+.menu{padding:15px 0;overflow-y:auto;flex:1;display:flex;flex-direction:column}
+.menu button{all:unset;box-sizing:border-box;padding:12px 20px;cursor:pointer;display:flex;align-items:center;gap:12px;font-size:.9rem;border-left:4px solid transparent}
+.menu button:hover{background:rgba(255,255,255,.1)}
+.menu button:focus-visible{outline:2px solid #ffb703;outline-offset:-2px}
+.menu button.active{background:rgba(255,255,255,.2);border-left-color:#ffb703;font-weight:bold}
+.main-content{flex:1;display:flex;flex-direction:column;overflow-y:auto;min-width:0}
+.header{background:#fff;padding:15px 30px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,.05);gap:12px;flex-wrap:wrap}
+.header h2{font-size:1.2rem}
+.header-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.yearbox{display:flex;align-items:center;gap:8px;background:#eef5ff;padding:6px 10px;border-radius:8px}
+.yearbox label{font-size:.8rem;color:#0056b3;font-weight:600}
+.yearbox select{padding:6px 8px;border:1px solid #b6d4fe;border-radius:6px;font-size:.9rem;background:#fff;min-width:130px}
+.user-info{display:flex;align-items:center;gap:12px}
+.user-info span{font-weight:600;color:#555;font-size:.85rem}
+.avatar{width:40px;height:40px;background:#0056b3;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold}
+.content{padding:30px;display:flex;flex-direction:column;gap:25px}
+.banner{padding:12px 16px;border-radius:8px;font-size:.92rem;line-height:1.5}
+.banner.warn{background:#fff3cd;color:#664d03}
+.banner.info{background:#e7f1ff;color:#084298}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:20px}
+.stat-card{background:#fff;padding:20px;border-radius:12px;box-shadow:0 4px 15px rgba(0,0,0,.03);border-left:5px solid #0056b3}
+.stat-card h3{font-size:.8rem;color:#777;margin-bottom:10px;text-transform:uppercase}
+.stat-card .value{font-size:1.8rem;font-weight:bold}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+@media(max-width:1000px){.grid-2{grid-template-columns:1fr}}
+.box{background:#fff;border-radius:12px;padding:25px;box-shadow:0 4px 15px rgba(0,0,0,.03);overflow-x:auto}
+.box>h3{margin-bottom:8px}
+.box .sub{color:#777;font-size:.88rem;margin-bottom:14px}
+.table-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px}
+.filter-bar{display:flex;gap:15px;margin-bottom:20px;flex-wrap:wrap}
+.filter-bar input,.filter-bar select,.modal input,.modal select{padding:10px;border:1px solid #ddd;border-radius:6px;font-size:.9rem}
+.filter-bar input{flex:1;min-width:180px}
+.modal input,.modal select{width:100%}
+.btn{background:#ffb703;color:#333;padding:10px 18px;border:none;border-radius:6px;cursor:pointer;font-weight:bold;font-size:.9rem}
+.btn:hover{background:#fca311}
+.btn:disabled{opacity:.6;cursor:wait}
+.btn-danger{background:#e63946;color:#fff}
+.btn-danger:hover{background:#c1121f}
+.btn-edit{background:#17a2b8;color:#fff;margin-right:5px}
+.btn-sm{padding:6px 12px;font-size:.8rem}
+.btn-io{background:#17a2b8;color:#fff}.btn-io:hover{background:#138496}
+.btn-ghost{background:#e9ecef;color:#333}.btn-ghost:hover{background:#dee2e6}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:.9rem;min-width:560px}
+th,td{padding:14px 15px;text-align:left;border-bottom:1px solid #eee;vertical-align:middle}
+th{background:#f8f9fa;color:#555;font-weight:600}
+th[data-sort]{cursor:pointer;user-select:none}
+th[data-dir="1"]::after{content:" ▲";font-size:.7em}
+th[data-dir="-1"]::after{content:" ▼";font-size:.7em}
+tr:hover td{background:#f1f7ff}
+tr.current-year td{background:#f0fff4}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.msg{text-align:center;color:#777;padding:24px}
+.status{padding:5px 10px;border-radius:20px;font-size:.75rem;font-weight:bold;display:inline-block;background:#eee}
+.status.tasdiqlangan{background:#d4edda;color:#155724}
+.status.kutilmoqda{background:#fff3cd;color:#856404}
+.badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:.72rem;font-weight:bold;background:#d4edda;color:#155724;margin-left:6px}
+.recent{list-style:none}
+.recent li{padding:10px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.recent small{color:#777}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar-row{display:grid;grid-template-columns:110px 1fr 70px;align-items:center;gap:12px;font-size:.88rem}
+.bar-track{background:#eef2f7;border-radius:6px;height:18px;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg,#0056b3,#4dabf7);border-radius:6px;transition:width .4s}
+.bar-fill.cur{background:linear-gradient(90deg,#2b8a3e,#69db7c)}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:20px}
+.modal-bg.active{display:flex}
+.modal{background:#fff;border-radius:12px;padding:25px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto}
+.modal h2{margin-bottom:10px;font-size:1.3rem}
+.modal label{display:block;font-size:.85rem;font-weight:600;margin:12px 0 6px;color:#555}
+.modal input:focus,.modal select:focus{outline:none;border-color:#0056b3;box-shadow:0 0 0 3px rgba(0,86,179,.1)}
+.hint{font-size:.8rem;color:#777;margin-top:6px}
+.err{color:#c1121f;font-size:.85rem;margin-top:12px;min-height:1em}
+.modal-actions{display:flex;gap:10px;margin-top:25px}
+.modal-actions .btn{flex:1;padding:12px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:12px 20px;border-radius:8px;z-index:300;font-size:.9rem;max-width:90vw}
+#toast.bad{background:#c1121f}
+.acts select{padding:8px;border:1px solid #ddd;border-radius:6px;font-size:.85rem}
+table.week{table-layout:fixed;min-width:760px}
+table.week th,table.week td{padding:8px;border:1px solid #e5e9ef;vertical-align:top}
+table.week tbody th{width:90px;background:#f8f9fa}
+table.week tr:hover td{background:inherit}
+.slot{background:#eef5ff;border-left:3px solid #0056b3;border-radius:4px;padding:5px 7px;margin-bottom:4px}
+.slot strong{display:block;font-size:.82rem}
+.slot small{color:#555;font-size:.74rem}
+.user-info .btn{padding:6px 12px;font-size:.8rem}
+.login-bg{position:fixed;inset:0;background:linear-gradient(135deg,#0056b3,#004494);z-index:500;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-bg .modal{box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.login-bg .logo-sm{color:#0056b3;font-weight:bold;letter-spacing:1px;margin-bottom:6px;font-size:.85rem}
+/* O‘quv jarayoni jadvali */
+.cal-forms{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid #e5e9ef}
+.cal-forms button{all:unset;cursor:pointer;padding:9px 14px;font-size:.88rem;border-bottom:3px solid transparent;color:#555}
+.cal-forms button.active{border-bottom-color:#0056b3;color:#0056b3;font-weight:bold}
+.cal-forms button small{color:#999;font-weight:normal;margin-left:4px}
+.cal-forms button:focus-visible{outline:2px solid #0056b3}
+.cal-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.cal-tools-l{font-size:.85rem;font-weight:600;color:#555}
+.cal-palette{display:flex;gap:6px;flex-wrap:wrap}
+.cal-palette button{all:unset;cursor:pointer;min-width:30px;height:30px;padding:0 8px;box-sizing:border-box;border:1px solid #ccd3dc;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;font-size:.8rem}
+.cal-palette button.sel{outline:3px solid #0056b3;outline-offset:1px}
+.cal-wrap{overflow:auto;max-height:70vh;border:1px solid #dde3ea;border-radius:8px;user-select:none}
+table.cal{border-collapse:separate;border-spacing:0;min-width:0;font-size:.74rem;width:auto}
+table.cal th,table.cal td{padding:0;border-right:1px solid #e3e8ee;border-bottom:1px solid #e3e8ee;text-align:center;vertical-align:middle;white-space:nowrap}
+table.cal thead th{position:sticky;background:#f3f6f9;color:#444;font-weight:600;z-index:2;height:22px}
+table.cal thead tr:nth-child(1) th{top:0}
+table.cal thead tr:nth-child(2) th{top:22px}
+table.cal thead tr:nth-child(3) th{top:44px}
+table.cal thead tr:nth-child(4) th{top:66px}
+table.cal thead th.wkn{color:#0056b3}
+table.cal .fx{position:sticky;background:#fff;z-index:1;text-align:left;padding:4px 6px}
+table.cal thead .fx{z-index:3;background:#eef2f6;text-align:center}
+table.cal .f1{left:0;width:70px;min-width:70px}
+table.cal .f2{left:70px;width:230px;min-width:230px;max-width:230px;white-space:normal;line-height:1.25}
+table.cal .f3{left:300px;width:30px;min-width:30px;text-align:center}
+table.cal .f4{left:330px;width:62px;min-width:62px;text-align:center}
+table.cal .f5{left:392px;width:30px;min-width:30px;text-align:center;box-shadow:2px 0 0 #c9d2dc}
+table.cal td.wk{width:26px;min-width:26px;height:26px;cursor:crosshair;font-weight:bold;font-size:.7rem}
+table.cal td.wk:hover{outline:2px solid #0056b3;outline-offset:-2px}
+table.cal td.wk.dirty{box-shadow:inset 0 0 0 2px #fd7e14}
+table.cal td.sm{min-width:34px;padding:0 4px;color:#333;font-variant-numeric:tabular-nums;background:#fafbfc}
+table.cal th.sm{min-width:34px;padding:0 4px;font-size:.68rem}
+table.cal td.ra{padding:0 4px}
+table.cal td.ra button{all:unset;cursor:pointer;padding:2px 4px;border-radius:4px;font-size:.8rem}
+table.cal td.ra button:hover{background:#eef2f6}
+table.cal tr:hover td{background:inherit}
+table.cal tr:hover td.fx{background:#f1f7ff}
+.cal-foot{display:flex;gap:30px;flex-wrap:wrap;margin-top:16px;font-size:.82rem}
+.cal-legend{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}
+.cal-legend span.k{display:inline-flex;min-width:34px;height:22px;border:1px solid #999;align-items:center;justify-content:center;font-weight:bold;border-radius:3px}
+.cal-signs{display:grid;grid-template-columns:auto auto;gap:8px 40px;align-content:start}
+.cal-signs b{font-weight:600}
+.cal-print-head{display:none}
+.cal-empty{padding:30px;text-align:center;color:#777}
+.c-A{background:#ffe8a3}.c-T{background:#d0e7ff}.c-M{background:#c3f0cf}.c-FT{background:#e5d4fb}
+.c-D{background:#ffc9c9}.c-G{background:#ffd8a8}.c-K{background:#c3fae8}.c-N{background:#fff3a8}.c-I{background:#d0d8ff}
+@media print{
+  @page{size:A4 landscape;margin:7mm}
+  body.print-cal{display:block;height:auto;overflow:visible;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-cal .sidebar,body.print-cal .header,body.print-cal #globalBanner,body.print-cal #toast,
+  body.print-cal .cal-box .table-header,body.print-cal .cal-forms,body.print-cal .cal-box .filter-bar,body.print-cal .cal-tools,body.print-cal #calHint,
+  body.print-cal table.cal .ra,body.print-cal table.cal .sm{display:none!important}
+  body.print-cal table.cal td.wk:hover{outline:0}
+  body.print-cal .main-content{overflow:visible}
+  body.print-cal .content{padding:0}
+  body.print-cal .box{box-shadow:none;padding:0}
+  body.print-cal .cal-wrap{max-height:none;overflow:visible;border:0}
+  body.print-cal table.cal{font-size:6.2pt;width:100%}
+  body.print-cal table.cal .fx{position:static}
+  body.print-cal table.cal thead th{position:static;height:auto}
+  body.print-cal table.cal th,body.print-cal table.cal td{border-color:#555}
+  body.print-cal table.cal td.wk{width:auto;min-width:0;height:15px;font-size:6pt}
+  body.print-cal table.cal .f2{width:150px;min-width:150px;max-width:150px}
+  body.print-cal table.cal .f1,body.print-cal table.cal .f3,body.print-cal table.cal .f4,body.print-cal table.cal .f5{width:auto;min-width:0}
+  body.print-cal .cal-print-head{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px;align-items:start;font-size:8pt;margin-bottom:6px;text-align:center}
+  body.print-cal .cal-print-head .l{text-align:left}
+  body.print-cal .cal-print-head .r{text-align:right}
+  body.print-cal .cal-foot{font-size:7.5pt;margin-top:8px}
+  body.print-cal tr{page-break-inside:avoid}
+}
+@media print{
+  body.print-grid{display:block;height:auto;overflow:visible;background:#fff}
+  body.print-grid .sidebar,body.print-grid .header,body.print-grid .tab-content>.box:not(#gridBox),body.print-grid #gridBox .acts,body.print-grid #globalBanner,body.print-grid #toast{display:none!important}
+  body.print-grid .main-content{overflow:visible}
+  body.print-grid .content{padding:0}
+  body.print-grid .box{box-shadow:none;padding:0}
+  body.print-grid .print-title{font-size:1rem;color:#000;font-weight:bold}
+  body.print-grid table.week{min-width:0}
+}
+@media(max-width:800px){
+  body{flex-direction:column}.sidebar{width:100%}.logo{padding:10px}
+  .menu{flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:0;flex:none}
+  .menu button{padding:12px 14px;white-space:nowrap;border-left:0;border-bottom:3px solid transparent}
+  .menu button.active{border-bottom-color:#ffb703}
+  .header{padding:12px 16px}.content{padding:16px}.box{padding:16px}
+  .bar-row{grid-template-columns:90px 1fr 60px}
+}
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo">REGISTRATOR</div>
+  <nav class="menu" id="menu" aria-label="Asosiy menyu"></nav>
+</aside>
+
+<main class="main-content">
+  <header class="header">
+    <h2 id="page-title">Bosh sahifa</h2>
+    <div class="header-right">
+      <div class="yearbox">
+        <label for="yearSel">O‘quv yili</label>
+        <select id="yearSel" aria-label="O‘quv yilini tanlash"></select>
+      </div>
+      <div class="user-info"><span id="userEmail">—</span><div class="avatar" id="userAvatar">A</div><button class="btn btn-ghost" type="button" id="logoutBtn">Chiqish</button></div>
+    </div>
+  </header>
+  <div class="content" id="content">
+    <div id="globalBanner" hidden></div>
+
+    <section id="tab-dashboard" class="tab-content">
+      <div class="stats-grid">
+        <div class="stat-card"><h3>Talabalar</h3><div class="value" id="st-students">–</div></div>
+        <div class="stat-card" style="border-left-color:#28a745"><h3>Fanlar</h3><div class="value" id="st-courses">–</div></div>
+        <div class="stat-card" style="border-left-color:#ffc107"><h3>O‘qituvchilar</h3><div class="value" id="st-teachers">–</div></div>
+        <div class="stat-card" style="border-left-color:#6f42c1"><h3>Fakultetlar</h3><div class="value" id="st-faculties">–</div></div>
+        <div class="stat-card" style="border-left-color:#fd7e14"><h3>Kafedralar</h3><div class="value" id="st-departments">–</div></div>
+        <div class="stat-card" style="border-left-color:#20c997"><h3>Yuklama soati</h3><div class="value" id="st-hours">–</div></div>
+      </div>
+
+      <div class="box">
+        <h3>Yillar kesimida taqqoslash</h3>
+        <p class="sub">Har bir o‘quv yilining asosiy ko‘rsatkichlari. Joriy tanlangan yil yashil rang bilan ajratilgan.</p>
+        <div id="yearCompare"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="box"><h3>So‘nggi qo‘shilgan fanlar</h3><ul class="recent" id="recent"></ul></div>
+        <div class="box"><h3>Kafedralar kesimida fanlar</h3><ul class="recent" id="byDept"></ul></div>
+      </div>
+      <div class="box"><h3>O‘qituvchilar yuklamasi</h3><p class="sub" id="loadSub"></p><div id="teacherLoads"></div></div>
+    </section>
+
+    <section id="tab-years" class="tab-content" hidden>
+      <div class="box">
+        <div class="table-header">
+          <h3>O‘quv yillari</h3>
+          <div class="acts"><button class="btn" data-yr="new">+ Yangi o‘quv yili</button></div>
+        </div>
+        <p class="sub">Har bir yil alohida saqlanadi. Fanlar, yuklamalar, dars jadvali va talabalar tanlangan yilga tegishli bo‘ladi. Yangi yil yaratishda avvalgi yil fanlarini nusxalash mumkin.</p>
+        <table>
+          <thead><tr><th>№</th><th>O‘quv yili</th><th class="num">Fanlar</th><th class="num">Kredit</th><th class="num">Yuklama soati</th><th class="num">Talabalar</th><th class="num">Dars</th><th>Holat</th><th>Amallar</th></tr></thead>
+          <tbody id="b-years"><tr><td class="msg" colspan="9">Yuklanmoqda…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-calendar" class="tab-content" hidden>
+      <div class="box cal-box">
+        <div class="table-header">
+          <h3>O‘quv jarayoni jadvali <span class="badge" id="calYearBadge"></span></h3>
+          <div class="acts">
+            <button class="btn btn-sm btn-ghost" type="button" id="calCopy">⧉ Boshqa yildan nusxa</button>
+            <button class="btn btn-sm btn-io" type="button" id="calImp">⬆ Import</button>
+            <button class="btn btn-sm" type="button" id="calXl">⬇ Excel</button>
+            <button class="btn btn-sm btn-ghost" type="button" id="calPrint">🖨 Chop etish</button>
+            <button class="btn" type="button" id="calAdd">+ Qator</button>
+          </div>
+        </div>
+        <div class="cal-forms" id="calForms" role="tablist" aria-label="Ta’lim shakli"></div>
+        <div class="filter-bar">
+          <input type="search" id="calQ" placeholder="Shifr, yo‘nalish yoki guruh bo‘yicha qidirish…" aria-label="Qidirish">
+          <select id="calCourse" aria-label="Bosqich"><option value="">Barcha bosqichlar</option></select>
+        </div>
+        <div class="cal-tools">
+          <span class="cal-tools-l">Belgilash:</span>
+          <div class="cal-palette" id="calPalette"></div>
+          <button class="btn btn-sm" type="button" id="calSave" disabled>💾 Saqlash</button>
+          <button class="btn btn-sm btn-ghost" type="button" id="calUndo" disabled>↶ Bekor qilish</button>
+        </div>
+        <p class="sub" id="calHint">Belgini tanlang, so‘ng katakni bosing yoki sichqonchani bosib turib bir nechta katak ustidan suring. O‘zgarishlar “Saqlash” bosilganda bazaga yoziladi.</p>
+        <div class="cal-print-head" id="calPrintHead"></div>
+        <div class="cal-wrap" id="calWrap"></div>
+        <div class="cal-foot" id="calFoot"></div>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="tab-content" hidden>
+      <div class="box">
+        <h3>Ma’lumotlarni yuklab olish</h3>
+        <p class="sub">Jadvallarni Excel’da ochiladigan CSV fayl sifatida saqlang. Yilga bog‘liq jadvallar tanlangan o‘quv yili bo‘yicha yuklanadi.</p>
+        <div id="csvList"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle"></h2>
+    <div id="fields"></div>
+    <div class="err" id="modalErr" role="alert"></div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="cancelBtn" type="button">Bekor qilish</button>
+      <button class="btn" id="saveBtn" type="button">💾 Saqlash</button>
+    </div>
+  </div>
+</div>
+<div class="login-bg" id="loginBg">
+  <form class="modal" id="loginForm" aria-labelledby="loginTitle" novalidate>
+    <div class="logo-sm">REGISTRATOR</div>
+    <h2 id="loginTitle">Tizimga kirish</h2>
+    <p class="hint">O‘quv bo‘limi xodimlari uchun. Hisobni Supabase administratori yaratadi.</p>
+    <label for="lgEmail">Email</label>
+    <input type="email" id="lgEmail" autocomplete="username" required>
+    <label for="lgPass">Parol</label>
+    <input type="password" id="lgPass" autocomplete="current-password" required>
+    <div class="err" id="lgErr" role="alert"></div>
+    <div class="modal-actions"><button class="btn" type="submit" id="lgBtn">Kirish</button></div>
+  </form>
+</div>
+<div id="toast" hidden role="status"></div>
+<input type="file" id="xlFile" accept=".xlsx,.xls,.csv" hidden>
+
+<script>
+// ============ Sozlamalar ============
+const SUPA_URL = 'https://adxjfbyigjcdpiayxcfc.supabase.co';
+const SUPA_KEY = 'sb_publishable_Zi9oLbuBMj0tZeCg7cI5iA_4TuT_hcS';
+const sb = window.supabase ? window.supabase.createClient(SUPA_URL, SUPA_KEY) : null;
+
+// ============ Yordamchi funksiyalar ============
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s ?? '').trim().toLowerCase();
+const hn = s => norm(s).replace(/[‘’`'ʻ]/g, '');
+const P = a => a.map(x => [x, x]);
+const opts = (pairs, all) => (all !== undefined ? `<option value="">${esc(all)}</option>` : '') +
+  pairs.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+const num = v => Number(v) || 0;
+
+// ============ Doimiy ro‘yxatlar ============
+const DAYS = ['Dushanba','Seshanba','Chorshanba','Payshanba','Juma','Shanba'];
+const PAIRS = [1,2,3,4,5,6].map(n => n + '-juftlik');
+const KINDS = ['Ma’ruza','Amaliy','Laboratoriya'];
+const SEMS = [1,2,3,4,5,6,7,8].map(n => n + '-semestr');
+const STATUS = { kutilmoqda: 'Kutilmoqda', tasdiqlangan: 'Tasdiqlangan' };
+// Kafedralar bazadan yuklanadi; baza bo‘sh bo‘lsa, quyidagi standart ro‘yxat ishlatiladi
+let DEPTS = ['Dasturiy injiniring','Kompyuter injiniringi','Axborot xavfsizligi','Matematika'];
+const YEAR_RE = /^(\d{4})\/(\d{4})$/;
+const ICON = { dashboard:'📊', years:'🗓️', calendar:'📆', faculties:'🏫', directions:'🎓', departments:'🏢', teachers:'👨‍🏫', courses:'📚', loads:'📋', schedule:'📅', students:'👨‍🎓', settings:'⚙️' };
+
+// ============ Jadval tavsifi ============
+// yearly: true bo‘lsa, yozuvlar o‘quv yiliga bog‘lanadi
+const ENT = {
+  faculties:   { t:'Fakultetlar', add:'+ Yangi fakultet', one:'Fakultet', cols:[['name','Fakultet nomi']], fields:['name'] },
+  directions:  { t:'Yo‘nalishlar', add:'+ Yangi yo‘nalish', one:'Yo‘nalish', cols:[['name','Yo‘nalish'],['faculty','Fakultet']], fields:['name','faculty'], flt:'faculty' },
+  departments: { t:'Kafedralar', add:'+ Yangi kafedra', one:'Kafedra', cols:[['name','Kafedra nomi'],['faculty','Fakultet']], fields:['name','faculty'], flt:'faculty' },
+  teachers:    { t:'O‘qituvchilar', add:'+ Yangi o‘qituvchi', one:'O‘qituvchi', cols:[['name','Ism-familiya'],['dept','Kafedra'],['status','Holat']], fields:['name','dept','status'], flt:'dept' },
+  courses:     { t:'O‘quv reja fanlari', add:'+ Yangi fan', one:'Fan', yearly:true, cols:[['name','Fan nomi'],['dept','Kafedra'],['semester','Semestr'],['credits','Kredit'],['status','Holat']], fields:['name','dept','semester','credits','status'], flt:'dept' },
+  loads:       { t:'Yuklamalar', add:'+ Yangi yuklama', one:'Yuklama', yearly:true, cols:[['teacher','O‘qituvchi'],['course','Fan'],['group_name','Guruh'],['kind','Turi'],['hours','Soat']], fields:['teacher','course','group_name','kind','hours'] },
+  schedule:    { t:'Dars taqsimoti', add:'+ Yangi dars', one:'Dars', yearly:true, cols:[['group_name','Guruh'],['day','Kun'],['pair','Juftlik'],['course','Fan'],['teacher','O‘qituvchi'],['room','Xona']], fields:['group_name','day','pair','course','teacher','room'] },
+  students:    { t:'Talabalar', add:'+ Yangi talaba', one:'Talaba', yearly:true, cols:[['name','Ism-familiya'],['group_name','Guruh'],['dept','Kafedra'],['status','Holat']], fields:['name','group_name','dept','status'], flt:'dept' }
+};
+const ENT_KEYS = Object.keys(ENT);
+const YEARLY = ENT_KEYS.filter(k => ENT[k].yearly);
+
+// Maydonlar: nom, turi, tanlov ro‘yxati, chegaralar
+const F = {
+  name:       { l:'Nomi / Ism-familiya', t:'text', max:150 },
+  faculty:    { l:'Fakultet', t:'sel', o:() => names('faculties') },
+  dept:       { l:'Kafedra', t:'sel', o:() => P(DEPTS) },
+  semester:   { l:'Semestr', t:'sel', o:() => P(SEMS) },
+  credits:    { l:'Kredit (1–30)', t:'num', min:1, max:30, d:6 },
+  group_name: { l:'Guruh nomi', t:'text', max:40 },
+  teacher:    { l:'O‘qituvchi', t:'sel', o:() => names('teachers') },
+  course:     { l:'Fan', t:'sel', o:() => names('courses') },
+  kind:       { l:'Mashg‘ulot turi', t:'sel', o:() => P(KINDS) },
+  hours:      { l:'Yuklama soati (1–300)', t:'num', min:1, max:300, d:2 },
+  day:        { l:'Hafta kuni', t:'sel', o:() => P(DAYS) },
+  pair:       { l:'Juftlik', t:'sel', o:() => P(PAIRS) },
+  room:       { l:'Xona', t:'text', max:20 },
+  status:     { l:'Holat', t:'sel', o:() => Object.entries(STATUS), d:'kutilmoqda' }
+};
+
+// ============ Holat ============
+const store = Object.fromEntries([...ENT_KEYS, 'academic_years', 'study_calendar'].map(k => [k, []]));
+const loadErr = {};            // jadval bo‘yicha xatolik matni
+let YEAR = null;               // tanlangan o‘quv yili, masalan "2025/2026"
+const sortState = {};
+let cur = null;                // tahrirlanayotgan yozuv {e, id}
+let xlTarget = null;
+
+// ============ Yil bilan ishlash ============
+const years = () => store.academic_years.map(y => y.name);
+const yearRows = e => ENT[e].yearly ? store[e].filter(r => r.year === YEAR) : store[e];
+const names = e => yearRows(e).map(r => [r.name, r.name]);
+const countsFor = y => ({
+  fanlar: store.courses.filter(r => r.year === y).length,
+  kredit: store.courses.filter(r => r.year === y).reduce((s, r) => s + num(r.credits), 0),
+  soat: store.loads.filter(r => r.year === y).reduce((s, r) => s + num(r.hours), 0),
+  talaba: store.students.filter(r => r.year === y).length,
+  dars: store.schedule.filter(r => r.year === y).length
+});
+const isCurrentYear = y => store.academic_years.some(r => r.name === y && r.is_current);
+
+function requireYear() {
+  if (!YEAR) { toast('Avval o‘quv yilini yarating va tanlang', true); return false; }
+  return true;
+}
+
+// ============ Excel / CSV ============
+function exportXlsx(e, tpl) {
+  const c = ENT[e];
+  const data = tpl ? [] : yearRows(e);
+  if (!tpl && !data.length) return toast('Yuklab olish uchun ma’lumot yo‘q', true);
+  const extra = ENT[e].yearly ? [['O‘quv yili', YEAR]] : [];
+  const rows = data.map(r => Object.fromEntries(c.cols.map(([k, l]) => [l, k === 'status' ? (STATUS[r.status] || r.status) : (r[k] ?? '')])));
+  const ws = XLSX.utils.json_to_sheet(rows, { header: c.cols.map(x => x[1]) });
+  ws['!cols'] = c.cols.map(() => ({ wch: 24 }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, c.t.slice(0, 31));
+  const suffix = ENT[e].yearly && YEAR ? '_' + YEAR.replace('/', '-') : '';
+  XLSX.writeFile(wb, (tpl ? 'namuna_' : '') + e + suffix + '_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+}
+
+function exportCsv(e) {
+  const cols = ENT[e].cols, rows = yearRows(e);
+  if (!rows.length) return toast('Yuklab olish uchun ma’lumot yo‘q', true);
+  const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const csv = [cols.map(c => cell(c[1])).join(',')]
+    .concat(rows.map(r => cols.map(([k]) => cell(k === 'status' ? (STATUS[r.status] || r.status) : r[k])).join(','))).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = e + (ENT[e].yearly && YEAR ? '_' + YEAR.replace('/', '-') : '') + '_' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ============ Qiymatlarni tekshirish ============
+function prepRow(e, p) {
+  const out = {};
+  for (const k of ENT[e].fields) {
+    const f = F[k], raw = String(p[k] ?? '').trim();
+    if (f.t === 'num') {
+      const n = Number(raw);
+      if (raw === '' || !Number.isInteger(n) || n < f.min || n > f.max) return { err: `“${f.l}” ${f.min}–${f.max} oralig‘ida butun son bo‘lishi kerak` };
+      out[k] = n;
+    } else if (f.t === 'sel') {
+      if (!raw && k === 'status') { out[k] = 'kutilmoqda'; continue; }
+      const o = f.o().find(([v, l]) => norm(v) === norm(raw) || norm(l) === norm(raw));
+      if (!o) return { err: `“${f.l}” ro‘yxatda yo‘q: “${raw || '—'}”` };
+      out[k] = o[0];
+    } else {
+      if (!raw) return { err: `“${f.l}” bo‘sh` };
+      if (f.max && raw.length > f.max) return { err: `“${f.l}” ${f.max} belgidan oshmasin` };
+      out[k] = raw;
+    }
+  }
+  return { row: out };
+}
+
+// Takror yozuv yoki dars to‘qnashuvi (faqat tanlangan yil ichida)
+function conflict(e, row, list) {
+  const c = ENT[e];
+  if (c.fields.includes('name')) {
+    const ctx = c.fields.filter(k => ['dept', 'faculty', 'semester'].includes(k));
+    if (list.some(r => norm(r.name) === norm(row.name) && ctx.every(k => r[k] === row[k]))) return 'takror yozuv';
+  }
+  if (e === 'schedule' && list.some(r => scheduleClash(r, row)))
+    return 'shu vaqtda dars to‘qnashuvi (guruh, o‘qituvchi yoki xona band)';
+  return null;
+}
+
+function validYear(name) {
+  const m = YEAR_RE.exec(String(name || '').trim());
+  return !!m && Number(m[2]) === Number(m[1]) + 1;
+}
+
+// ============ Ma’lumot yuklash ============
+// Supabase bir so‘rovda ko‘pi bilan 1000 qator beradi — qismlab yuklaymiz
+async function fetchTable(e) {
+  const out = [], step = 1000;
+  for (let from = 0; ; from += step) {
+    const { data, error } = await sb.from(e).select('*').order('id').range(from, from + step - 1);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < step) break;
+  }
+  return out;
+}
+
+function friendlyError(err, e) {
+  const msg = err && err.message ? err.message : String(err);
+  if (/could not find|does not exist|schema cache/i.test(msg)) {
+    if (e === 'study_calendar') return 'O‘quv jarayoni jadvali uchun bazada jadval yo‘q. supabase_oquv_jarayoni.sql faylini Supabase SQL Editor’da ishga tushiring.';
+    return `Bazada “${e}” jadvali yoki ustuni topilmadi. supabase_migration.sql faylini ishga tushiring.`;
+  }
+  if (/permission denied|42501|row-level security/i.test(msg)) {
+    return `“${e}” jadvaliga ruxsat yo‘q. Tizimga kirganingizni tekshiring va supabase_xavfsizlik.sql faylini Supabase SQL Editor’da ishga tushiring.`;
+  }
+  return 'Ma’lumotni yuklab bo‘lmadi: ' + msg;
+}
+
+async function loadAll() {
+  if (!sb) return showBanner('Supabase kutubxonasi yuklanmadi. Internet aloqasini tekshiring.', 'warn');
+  const tables = ['academic_years', ...ENT_KEYS, 'study_calendar'];
+  const results = await Promise.allSettled(tables.map(fetchTable));
+  results.forEach((res, i) => {
+    const e = tables[i];
+    if (res.status === 'fulfilled') { store[e] = res.value; delete loadErr[e]; }
+    else loadErr[e] = friendlyError(res.reason, e);
+  });
+  store.academic_years.sort((a, b) => a.name.localeCompare(b.name));
+  if (store.departments.length) DEPTS = store.departments.map(d => d.name);
+  chooseInitialYear();
+  renderAll();
+  if (loadErr.academic_years) showBanner(loadErr.academic_years, 'warn');
+  else if (!years().length) showBanner('Hali o‘quv yili yaratilmagan. Chap menyudagi “O‘quv yillari” bo‘limidan birinchi yilni yarating.', 'info');
+  else hideBanner();
+}
+
+function chooseInitialYear() {
+  const list = years();
+  const saved = (() => { try { return localStorage.getItem('registrator_year'); } catch { return null; } })();
+  if (saved && list.includes(saved)) YEAR = saved;
+  else if (list.length) {
+    const cur = store.academic_years.find(r => r.is_current);
+    YEAR = cur ? cur.name : list[list.length - 1];
+  } else YEAR = null;
+}
+
+function setYear(y) {
+  YEAR = y || null;
+  try { if (YEAR) localStorage.setItem('registrator_year', YEAR); } catch {}
+  renderAll();
+}
+
+// ============ Ko‘rinishni chizish ============
+function renderAll() {
+  refreshYearSelect();
+  refreshSel();
+  for (const e of ENT_KEYS) renderTable(e);
+  renderYears();
+  renderStats();
+  renderCalendar();
+  document.title = YEAR ? `Registrator — ${YEAR}` : 'Registrator';
+}
+
+function refreshYearSelect() {
+  const sel = $('yearSel');
+  const list = years();
+  if (!list.length) { sel.innerHTML = '<option value="">— yil yo‘q —</option>'; sel.disabled = true; return; }
+  sel.disabled = false;
+  sel.innerHTML = list.slice().reverse().map(y => `<option value="${esc(y)}"${y === YEAR ? ' selected' : ''}>${esc(y)}${isCurrentYear(y) ? ' (joriy)' : ''}</option>`).join('');
+}
+
+function refreshSel() {
+  for (const [e, c] of Object.entries(ENT)) {
+    if (!c.flt) continue;
+    const s = $('d-' + e); if (!s) continue;
+    const v = s.value; s.innerHTML = opts(fltPairs(c.flt), 'Barchasi'); s.value = v;
+  }
+}
+const fltPairs = k => k === 'faculty' ? store.faculties.map(r => [r.name, r.name]) : P(DEPTS);
+
+function buildTabs() {
+  for (const [e, c] of Object.entries(ENT)) {
+    $('content').insertAdjacentHTML('beforeend', `
+      <section id="tab-${e}" class="tab-content" hidden><div class="box">
+        <div class="table-header"><h3>${c.t}${c.yearly ? '<span class="badge" data-yearbadge></span>' : ''}</h3>
+          <div class="acts">
+            <button class="btn btn-sm btn-io" data-tpl="${e}">📄 Namuna</button>
+            <button class="btn btn-sm btn-io" data-imp="${e}">⬆ Import</button>
+            <button class="btn btn-sm" data-xl="${e}">⬇ Excel</button>
+            <button class="btn btn-sm" data-csv="${e}">⬇ CSV</button>
+            <button class="btn" data-add="${e}">${c.add}</button>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <input type="search" id="q-${e}" placeholder="Qidirish…" aria-label="Qidirish">
+          ${c.flt ? `<select id="d-${e}" aria-label="Filtr">${opts(fltPairs(c.flt), 'Barchasi')}</select>` : ''}
+        </div>
+        <table><thead><tr><th>№</th>${c.cols.map(([k, l]) => `<th data-sort="${k}" tabindex="0">${l}</th>`).join('')}<th>Amallar</th></tr></thead>
+        <tbody id="b-${e}"><tr><td class="msg" colspan="${c.cols.length + 2}">Yuklanmoqda…</td></tr></tbody></table>
+      </div>${e === 'schedule' ? `
+      <div class="box" id="gridBox">
+        <div class="table-header"><h3>Haftalik jadval</h3>
+          <div class="acts">
+            <select id="gridMode" aria-label="Ko‘rinish turi"><option value="group_name">Guruh bo‘yicha</option><option value="teacher">O‘qituvchi bo‘yicha</option><option value="room">Xona bo‘yicha</option></select>
+            <select id="gridVal" aria-label="Tanlash"></select>
+            <button class="btn btn-sm btn-ghost" type="button" id="gridPrint">🖨 Chop etish</button>
+          </div>
+        </div>
+        <div id="grid"></div>
+      </div>` : ''}</section>`);
+  }
+  $('gridMode').addEventListener('change', renderGrid);
+  $('gridVal').addEventListener('change', renderGrid);
+  $('gridPrint').addEventListener('click', () => { document.body.classList.add('print-grid'); window.print(); document.body.classList.remove('print-grid'); });
+  $('csvList').innerHTML = ENT_KEYS.map(e => `<button class="btn" data-csv="${e}" style="margin:0 8px 8px 0">⬇ ${ENT[e].t}</button>`).join('');
+  $('content').addEventListener('input', ev => { if (ev.target.id.startsWith('q-')) renderTable(ev.target.id.slice(2)); });
+  $('content').addEventListener('change', ev => { if (ev.target.id.startsWith('d-')) renderTable(ev.target.id.slice(2)); });
+}
+
+function renderTable(e) {
+  const c = ENT[e];
+  if (!$('tab-' + e)) return;
+  const badge = $('tab-' + e).querySelector('[data-yearbadge]');
+  if (badge) badge.textContent = YEAR ? YEAR : '';
+  const body = $('b-' + e);
+  if (loadErr[e]) { body.innerHTML = `<tr><td class="msg" colspan="${c.cols.length + 2}">${esc(loadErr[e])}</td></tr>`; return; }
+  if (c.yearly && !YEAR) { body.innerHTML = `<tr><td class="msg" colspan="${c.cols.length + 2}">Avval o‘quv yilini yarating yoki tanlang.</td></tr>`; return; }
+  const base = yearRows(e);
+  const q = norm($('q-' + e)?.value), fs = $('d-' + e), fv = fs ? fs.value : '';
+  const rows = base.filter(r => c.cols.some(([k]) => norm(r[k]).includes(q)) && (!fv || r[c.flt] === fv));
+  const s = sortState[e];
+  if (s) rows.sort((a, b) => {
+    const x = a[s.k] ?? '', y = b[s.k] ?? '';
+    return s.dir * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'uz', { numeric: true }));
+  });
+  else if (e === 'schedule') rows.sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || parseInt(a.pair) - parseInt(b.pair));
+  document.querySelectorAll(`#tab-${e} th[data-sort]`).forEach(th => th.dataset.dir = s && s.k === th.dataset.sort ? s.dir : '');
+
+  if (e === 'schedule') renderGrid();
+  if (!rows.length) {
+    const why = base.length ? 'Hech narsa topilmadi.' : c.yearly ? `${YEAR} o‘quv yilida ma’lumot yo‘q.` : 'Hozircha ma’lumot qo‘shilmagan.';
+    body.innerHTML = `<tr><td class="msg" colspan="${c.cols.length + 2}">${esc(why)}</td></tr>`;
+    return;
+  }
+  body.innerHTML = rows.map((r, i) => `<tr><td>${i + 1}</td>` + c.cols.map(([k]) =>
+    k === 'status' ? `<td><span class="status ${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></td>`
+    : k === 'name' ? `<td><strong>${esc(r[k])}</strong></td>`
+    : k === 'hours' || k === 'credits' ? `<td class="num">${esc(r[k])}</td>`
+    : `<td>${esc(r[k])}</td>`).join('') +
+    `<td><button class="btn btn-edit btn-sm" data-act="edit" data-id="${esc(r.id)}">✏️ Tahrirlash</button>` +
+    `<button class="btn btn-danger btn-sm" data-act="del" data-id="${esc(r.id)}">🗑 O‘chirish</button></td></tr>`).join('');
+}
+
+// Haftalik jadval: kunlar × juftliklar
+function renderGrid() {
+  const box = $('grid'); if (!box) return;
+  const mode = $('gridMode').value, sel = $('gridVal');
+  const rows = YEAR && !loadErr.schedule ? yearRows('schedule') : [];
+  const vals = [...new Set(rows.map(r => r[mode]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'uz', { numeric: true }));
+  const prev = sel.value;
+  sel.innerHTML = opts(P(vals));
+  sel.value = vals.includes(prev) ? prev : (vals[0] || '');
+  sel.disabled = !vals.length;
+  if (!vals.length) { box.innerHTML = '<p class="sub">Bu o‘quv yilida dars kiritilmagan.</p>'; return; }
+  const v = sel.value, list = rows.filter(r => r[mode] === v);
+  const extra = r => [mode !== 'group_name' && r.group_name, mode !== 'teacher' && r.teacher, mode !== 'room' && r.room && r.room + '-xona'].filter(Boolean).join(' · ');
+  const cell = (d, p) => list.filter(r => r.day === d && r.pair === p)
+    .map(r => `<div class="slot"><strong>${esc(r.course)}</strong><small>${esc(extra(r))}</small></div>`).join('');
+  box.innerHTML = `<p class="sub print-title">${esc(v)} — ${esc(YEAR)} o‘quv yili · ${list.length} ta dars</p>
+    <table class="week"><thead><tr><th>Juftlik</th>${DAYS.map(d => `<th>${d}</th>`).join('')}</tr></thead>
+    <tbody>${PAIRS.map(p => `<tr><th>${p}</th>${DAYS.map(d => `<td>${cell(d, p)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+function renderYears() {
+  const body = $('b-years');
+  if (!body) return;
+  if (loadErr.academic_years) { body.innerHTML = `<tr><td class="msg" colspan="9">${esc(loadErr.academic_years)}</td></tr>`; return; }
+  if (!store.academic_years.length) { body.innerHTML = '<tr><td class="msg" colspan="9">Hozircha o‘quv yili yo‘q.</td></tr>'; return; }
+  body.innerHTML = store.academic_years.slice().reverse().map((y, i) => {
+    const c = countsFor(y.name);
+    const cur = y.is_current;
+    return `<tr class="${y.name === YEAR ? 'current-year' : ''}">
+      <td>${i + 1}</td>
+      <td><strong>${esc(y.name)}</strong></td>
+      <td class="num">${c.fanlar}</td><td class="num">${c.kredit}</td><td class="num">${c.soat}</td>
+      <td class="num">${c.talaba}</td><td class="num">${c.dars}</td>
+      <td>${cur ? '<span class="status tasdiqlangan">Joriy</span>' : '<span class="status">Arxiv</span>'}</td>
+      <td class="acts">
+        <button class="btn btn-sm btn-ghost" data-yr="open" data-name="${esc(y.name)}">Ochish</button>
+        ${cur ? '' : `<button class="btn btn-sm btn-edit" data-yr="current" data-name="${esc(y.name)}">Joriy qilish</button>`}
+        <button class="btn btn-sm btn-io" data-yr="copy" data-name="${esc(y.name)}">Nusxalash</button>
+        <button class="btn btn-sm btn-danger" data-yr="del" data-name="${esc(y.name)}">O‘chirish</button>
+      </td></tr>`;
+  }).join('');
+}
+
+function renderStats() {
+  const na = e => loadErr[e] ? '!' : (YEAR || !ENT[e]?.yearly ? yearRows(e).length : '–');
+  $('st-students').textContent = na('students');
+  $('st-courses').textContent = na('courses');
+  $('st-teachers').textContent = loadErr.teachers ? '!' : store.teachers.length;
+  $('st-faculties').textContent = loadErr.faculties ? '!' : store.faculties.length;
+  $('st-departments').textContent = loadErr.departments ? '!' : store.departments.length;
+  $('st-hours').textContent = YEAR ? yearRows('loads').reduce((s, l) => s + num(l.hours), 0) : '–';
+
+  // Yillar kesimida taqqoslash
+  const yl = store.academic_years.slice().reverse();
+  const max = Math.max(1, ...yl.map(y => countsFor(y.name).soat));
+  $('yearCompare').innerHTML = yl.length ? `<div class="bars">${yl.map(y => {
+    const c = countsFor(y.name), w = Math.round(c.soat / max * 100);
+    return `<div class="bar-row"><span><strong>${esc(y.name)}</strong></span>
+      <div class="bar-track"><div class="bar-fill ${y.name === YEAR ? 'cur' : ''}" style="width:${w}%"></div></div>
+      <span class="num">${c.soat} soat</span></div>
+      <div class="bar-row" style="margin-top:-6px;font-size:.8rem;color:#777"><span></span>
+      <span>${c.fanlar} fan · ${c.kredit} kredit · ${c.talaba} talaba · ${c.dars} dars</span><span></span></div>`;
+  }).join('')}</div>` : '<p class="sub">O‘quv yili yaratilmagan.</p>';
+
+  if (!YEAR) {
+    $('recent').innerHTML = '<li><small>O‘quv yili tanlanmagan.</small></li>';
+    $('byDept').innerHTML = '<li><small>O‘quv yili tanlanmagan.</small></li>';
+    $('teacherLoads').innerHTML = '<p class="sub">O‘quv yili tanlanmagan.</p>';
+    $('loadSub').textContent = '';
+    return;
+  }
+  $('loadSub').textContent = `${YEAR} o‘quv yili bo‘yicha. Joriy yil yuklamasi barcha yozuvlar yig‘indisi.`;
+
+  const courses = yearRows('courses');
+  const m = {};
+  courses.forEach(c => { const d = c.dept || 'Noma’lum'; m[d] = m[d] || { n: 0, k: 0 }; m[d].n++; m[d].k += num(c.credits); });
+  $('byDept').innerHTML = Object.entries(m).map(([d, v]) => `<li><strong>${esc(d)}</strong><small>${v.n} ta fan · ${v.k} kredit</small></li>`).join('') || '<li><small>Bu yilda fan yo‘q.</small></li>';
+  $('recent').innerHTML = courses.length
+    ? courses.slice(-5).reverse().map(c => `<li><span><strong>${esc(c.name)}</strong> <small>${esc(c.dept)}</small></span><small>${esc(c.semester)} · ${esc(c.credits)} kredit</small></li>`).join('')
+    : '<li><small>Bu yilda fan qo‘shilmagan.</small></li>';
+
+  const tl = {};
+  yearRows('loads').forEach(l => { tl[l.teacher] = (tl[l.teacher] || 0) + num(l.hours); });
+  const entries = Object.entries(tl).sort((a, b) => b[1] - a[1]);
+  $('teacherLoads').innerHTML = entries.length
+    ? `<table><thead><tr><th>O‘qituvchi</th><th class="num">Soat</th></tr></thead><tbody>${entries.map(([t, h]) => `<tr><td>${esc(t)}</td><td class="num">${h}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="sub">Bu yilda yuklama kiritilmagan.</p>';
+}
+
+function showBanner(text, kind) {
+  const b = $('globalBanner');
+  b.className = 'banner ' + (kind || 'info'); b.textContent = text; b.hidden = false;
+}
+function hideBanner() { $('globalBanner').hidden = true; }
+
+// ============ Umumiy forma (modal) ============
+// fields: [{id, label, type:'text'|'num'|'sel', o?:[[v,l]], val, min, max, maxlength, hint}]
+let formSave = null;
+function openForm(title, fields, onSave, ctxKey) {
+  $('modalTitle').textContent = title;
+  $('fields').innerHTML = fields.map(f => {
+    const id = 'f-' + f.id;
+    let input;
+    if (f.type === 'sel') {
+      input = `<select id="${id}">${(f.o || []).map(([x, l]) => `<option value="${esc(x)}"${String(x) === String(f.val ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    } else {
+      input = `<input id="${id}" type="${f.type === 'num' ? 'number' : 'text'}" ${f.type === 'num' ? `min="${f.min}" max="${f.max}" step="1"` : `maxlength="${f.maxlength || 150}"`} value="${esc(f.val ?? '')}" placeholder="${esc(f.placeholder || '')}">`;
+    }
+    return `<label for="${id}">${esc(f.label)}</label>${input}${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ''}`;
+  }).join('');
+  $('modalErr').textContent = '';
+  $('saveBtn').disabled = false;
+  formSave = { fields, onSave, ctxKey };
+  $('modalBg').classList.add('active');
+  $('fields').querySelector('input,select')?.focus();
+}
+function closeModal() { $('modalBg').classList.remove('active'); cur = null; formSave = null; }
+
+function openEntityForm(e, item) {
+  const c = ENT[e], v = item || {};
+  cur = { e, id: item ? item.id : null };
+  const fields = c.fields.map(k => {
+    const f = F[k], val = v[k] ?? f.d ?? '';
+    let o = f.t === 'sel' ? f.o() : null;
+    // Eski qiymat ro‘yxatda bo‘lmasa (masalan, o‘qituvchi o‘chirilgan) — u jimgina almashib ketmasin
+    if (o && val !== '' && !o.some(([x]) => String(x) === String(val))) o = [[val, val + ' (ro‘yxatda yo‘q)'], ...o];
+    return f.t === 'sel'
+      ? { id: k, label: f.l, type: 'sel', o, val }
+      : { id: k, label: f.l, type: f.t, min: f.min, max: f.max, maxlength: f.max, val };
+  });
+  if (c.yearly && !item) fields.push({ id: '_year', label: 'O‘quv yili', type: 'sel', o: [[YEAR, YEAR]], val: YEAR, hint: 'Yozuv tanlangan o‘quv yiliga qo‘shiladi' });
+  openForm(item ? c.one + ' ma’lumotini tahrirlash' : 'Yangi ' + c.one.toLowerCase() + ' qo‘shish', fields, saveEntity);
+  formSave.entity = e; formSave.id = item ? item.id : null;
+}
+
+// Yozuvni saqlash (qo‘shish yoki tahrirlash)
+async function saveEntity(values) {
+  const { entity: e, id } = formSave;
+  const c = ENT[e];
+  const payload = {};
+  for (const k of c.fields) {
+    const f = F[k], raw = values[k] ?? '';
+    if (f.t === 'num') {
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < f.min || n > f.max) return `“${f.l}” ${f.min} dan ${f.max} gacha butun son bo‘lishi kerak.`;
+      payload[k] = n;
+    } else {
+      const val = String(raw).trim();
+      if (!val && k !== 'status') return `“${f.l}” bo‘sh. Maydonni to‘ldiring.`;
+      if (f.max && val.length > f.max) return `“${f.l}” ${f.max} belgidan oshmasin.`;
+      payload[k] = val;
+    }
+  }
+  const pool = c.yearly ? store[e].filter(r => r.year === YEAR) : store[e];
+  const ctx = c.fields.filter(k => ['dept', 'faculty', 'semester'].includes(k));
+  if (c.fields.includes('name') && pool.some(r => norm(r.name) === norm(payload.name) && String(r.id) !== String(id) && ctx.every(k => r[k] === payload[k])))
+    return 'Bunday yozuv allaqachon mavjud.';
+  if (e === 'schedule') {
+    const clash = pool.find(r => String(r.id) !== String(id) && scheduleClash(r, payload));
+    if (clash) {
+      const who = clash.group_name === payload.group_name ? 'guruhda' : clash.teacher === payload.teacher ? 'o‘qituvchida' : 'xonada';
+      return `Bu vaqtda ${who} boshqa dars bor: ${clash.course} (${clash.group_name}, ${clash.room}-xona).`;
+    }
+  }
+  if (c.yearly) {
+    if (!YEAR) return 'O‘quv yili tanlanmagan.';
+    if (!id) payload.year = YEAR;
+  }
+  const oldRow = id ? store[e].find(r => String(r.id) === String(id)) : null;
+  const old = oldRow ? { ...oldRow } : null;
+  const q = id ? sb.from(e).update(payload).eq('id', id) : sb.from(e).insert([payload]);
+  const { error } = await q;
+  if (error) return 'Saqlab bo‘lmadi: ' + error.message;
+
+  // Nom o‘zgargan bo‘lsa, unga tayangan yozuvlar ham yangilanadi
+  const touched = [e];
+  if (old && payload.name && old.name !== payload.name && REFS[e]) {
+    let n = 0;
+    for (const [t, col] of REFS[e]) {
+      let uq = sb.from(t).update({ [col]: payload.name }).eq(col, old.name);
+      if (c.yearly && ENT[t].yearly) uq = uq.eq('year', old.year);
+      const { data, error: ue } = await uq.select('id');
+      if (ue) { toast(`“${ENT[t].t}” jadvalida nomni yangilab bo‘lmadi: ${ue.message}`, true); continue; }
+      n += (data || []).length; touched.push(t);
+    }
+    toast(n ? `Saqlandi. Bog‘liq ${n} ta yozuvda ham nom yangilandi` : 'Saqlandi');
+  } else toast('Saqlandi');
+  await reloadTables(touched);
+  return null;
+}
+
+// Qaysi jadval qaysi ustun orqali shu yozuv nomiga tayanadi
+const REFS = {
+  faculties:   [['directions', 'faculty'], ['departments', 'faculty']],
+  departments: [['teachers', 'dept'], ['courses', 'dept'], ['students', 'dept']],
+  teachers:    [['loads', 'teacher'], ['schedule', 'teacher']],
+  courses:     [['loads', 'course'], ['schedule', 'course']]
+};
+
+// Bir vaqtda bitta guruh, o‘qituvchi yoki xonada ikki dars bo‘lmasin
+const scheduleClash = (a, b) => a.day === b.day && a.pair === b.pair &&
+  (a.group_name === b.group_name || a.teacher === b.teacher || (norm(a.room) && norm(a.room) === norm(b.room)));
+
+async function reloadTable(e) { return reloadTables([e]); }
+async function reloadTables(list) {
+  await Promise.all([...new Set(list)].map(async e => {
+    try { store[e] = await fetchTable(e); delete loadErr[e]; }
+    catch (err) { loadErr[e] = friendlyError(err, e); }
+  }));
+  if (store.departments.length) DEPTS = store.departments.map(d => d.name);
+  renderAll();
+}
+
+async function removeItem(e, id) {
+  const r = store[e].find(x => String(x.id) === id) || {};
+  const label = r.name || r.course || r.teacher || r.group_name || '';
+  const uses = (REFS[e] || []).map(([t, col]) => [t, store[t].filter(x => x[col] === r.name && (!ENT[e].yearly || !ENT[t].yearly || x.year === r.year)).length]).filter(([, n]) => n);
+  const warn = uses.length ? `\n\nDiqqat! Bu yozuv boshqa joylarda ishlatilgan:\n${uses.map(([t, n]) => `• ${ENT[t].t}: ${n} ta`).join('\n')}\nUlar o‘chirilmaydi, lekin eski nom bilan qoladi.` : '';
+  if (!confirm(`“${label}” o‘chirilsinmi? Bu amalni qaytarib bo‘lmaydi.${warn}`)) return;
+  const { error } = await sb.from(e).delete().eq('id', id);
+  if (error) return toast('O‘chirib bo‘lmadi: ' + error.message, true);
+  toast('O‘chirildi');
+  await reloadTable(e);
+}
+
+// ============ Import ============
+async function importRows(e, raw) {
+  if (!raw.length) return toast('Faylda ma’lumot yo‘q', true);
+  const c = ENT[e];
+  if (c.yearly && !YEAR) return toast('Avval o‘quv yilini tanlang', true);
+  const keyOf = Object.fromEntries(c.cols.flatMap(([k, l]) => [[hn(l), k], [hn(k), k]]));
+  if (!Object.keys(raw[0]).some(h => keyOf[hn(h)])) return toast('Ustun nomlari mos kelmadi. “📄 Namuna” faylidan foydalaning.', true);
+  const good = [], errs = [];
+  const pool = c.yearly ? store[e].filter(r => r.year === YEAR) : store[e];
+  raw.forEach((src, i) => {
+    const p = {};
+    for (const [h, v] of Object.entries(src)) if (keyOf[hn(h)]) p[keyOf[hn(h)]] = v;
+    const r = prepRow(e, p);
+    if (r.err) return errs.push(`${i + 2}-qator: ${r.err}`);
+    const why = conflict(e, r.row, [...pool, ...good]);
+    if (why) return errs.push(`${i + 2}-qator: ${why}`);
+    good.push(r.row);
+  });
+  if (!good.length) return alert(`Import qilish mumkin emas:\n${errs.slice(0, 10).join('\n')}`);
+  const msg = (c.yearly ? `${YEAR} o‘quv yiliga ` : `“${c.t}” jadvaliga `) + `${good.length} ta yozuv qo‘shiladi.` +
+    (errs.length ? `\n\n${errs.length} ta qator o‘tkazib yuboriladi:\n${errs.slice(0, 10).join('\n')}` : '') +
+    '\n\nDavom etilsinmi?';
+  if (!confirm(msg)) return;
+  if (c.yearly) good.forEach(r => r.year = YEAR);
+  let ok = 0;
+  for (let i = 0; i < good.length; i += 500) {
+    const part = good.slice(i, i + 500);
+    const { error } = await sb.from(e).insert(part);
+    if (error) { toast(`Import to‘xtadi, ${ok} ta saqlandi: ${error.message}`, true); return reloadTable(e); }
+    ok += part.length;
+  }
+  toast(`${ok} ta yozuv import qilindi`);
+  reloadTable(e);
+}
+
+function onXlFile(ev) {
+  const file = ev.target.files[0], e = xlTarget, cal = calImporting;
+  ev.target.value = ''; xlTarget = null; calImporting = false;
+  if (!file || (!e && !cal)) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const wb = XLSX.read(reader.result, { type: 'array' });
+      if (cal) return calImportRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }));
+      importRows(e, XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }));
+    } catch (x) { toast('Faylni o‘qib bo‘lmadi: ' + x.message, true); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ============ O‘quv yillari amallari ============
+function openNewYear() {
+  const list = years();
+  const last = list[list.length - 1];
+  const nextName = last ? `${Number(last.slice(0, 4)) + 1}/${Number(last.slice(0, 4)) + 2}` : '';
+  openForm('Yangi o‘quv yili', [
+    { id: 'name', label: 'O‘quv yili (YYYY/YYYY)', type: 'text', maxlength: 9, val: nextName, placeholder: '2026/2027', hint: 'Masalan: 2026/2027. Ikkinchi yil birinchi yildan bittaga katta bo‘lishi kerak.' },
+    { id: 'current', label: 'Joriy yil qilib belgilash', type: 'sel', o: [['no', 'Yo‘q'], ['yes', 'Ha']], val: list.length ? 'no' : 'yes' },
+    { id: 'copy', label: 'Fanlar va yuklamalarni nusxalash', type: 'sel', o: [['', 'Nusxalamasdan (bo‘sh yil)'], ...list.slice().reverse().map(y => [y, 'Nusxa: ' + y])], val: last || '', hint: 'Tanlangan yildagi fanlar va yuklamalar yangi yilga ko‘chiriladi' }
+  ], saveNewYear);
+}
+
+async function saveNewYear(v) {
+  const name = String(v.name || '').trim();
+  if (!validYear(name)) return 'Yil formati noto‘g‘ri. Masalan: 2026/2027';
+  if (years().includes(name)) return 'Bunday o‘quv yili allaqachon mavjud.';
+  const makeCurrent = v.current === 'yes';
+  if (makeCurrent) {
+    const { error: e1 } = await sb.from('academic_years').update({ is_current: false }).not('id', 'is', null);
+    if (e1) return 'Joriy yilni almashtirib bo‘lmadi: ' + e1.message;
+  }
+  const { data, error } = await sb.from('academic_years').insert([{ name, is_current: makeCurrent || !years().length }]).select();
+  if (error) return 'Yil yaratib bo‘lmadi: ' + error.message;
+
+  let copied = '';
+  if (v.copy) {
+    const r = await copyYearData(v.copy, name);
+    if (r.error) { toast('Yil yaratildi, lekin nusxalashda xatolik: ' + r.error, true); }
+    else copied = ` (${r.courses} fan, ${r.loads} yuklama nusxalandi)`;
+  }
+  toast(`${name} o‘quv yili yaratildi${copied}`);
+  await loadAll();
+  setYear(name);
+  return null;
+}
+
+async function copyYearData(from, to) {
+  const out = { courses: 0, loads: 0, error: null };
+  try {
+    const courses = store.courses.filter(r => r.year === from);
+    const loads = store.loads.filter(r => r.year === from);
+    const strip = r => { const { id, created_at, ...rest } = r; return { ...rest, year: to }; };
+    for (const [table, list] of [['courses', courses], ['loads', loads]]) {
+      for (let i = 0; i < list.length; i += 500) {
+        const part = list.slice(i, i + 500).map(strip);
+        const { error } = await sb.from(table).insert(part);
+        if (error) throw error;
+      }
+      out[table === 'courses' ? 'courses' : 'loads'] = list.length;
+    }
+  } catch (err) { out.error = err.message || String(err); }
+  return out;
+}
+
+function openCopyYear(from) {
+  const others = years().filter(y => y !== from);
+  if (!others.length) return toast('Nusxa olish uchun boshqa yil yo‘q. Avval yangi yil yarating.', true);
+  const onCopy = async v => {
+    if (store.courses.some(r => r.year === v.to)) return `${v.to} yilida fanlar bor. Nusxalash bekor qilindi.`;
+    const r = await copyYearData(from, v.to);
+    if (r.error) return 'Nusxalab bo‘lmadi: ' + r.error;
+    toast(`${r.courses} fan va ${r.loads} yuklama nusxalandi`);
+    await loadAll();
+    return null;
+  };
+  openForm(`“${from}” yilini nusxalash`, [
+    { id: 'to', label: 'Qaysi yilga nusxalansin?', type: 'sel', o: years().slice().reverse().map(y => [y, y]), val: others[others.length - 1], hint: 'Mavjud yilga nusxalanganda, u yilda fan bo‘lmasa amal bajariladi.' }
+  ], onCopy);
+}
+
+async function setCurrentYear(name) {
+  const { error: e1 } = await sb.from('academic_years').update({ is_current: false }).not('id', 'is', null);
+  if (e1) return toast('Xatolik: ' + e1.message, true);
+  const row = store.academic_years.find(r => r.name === name);
+  const { error: e2 } = await sb.from('academic_years').update({ is_current: true }).eq('id', row.id);
+  if (e2) return toast('Xatolik: ' + e2.message, true);
+  toast(`${name} joriy yil qilib belgilandi`);
+  await loadAll();
+}
+
+async function deleteYear(name) {
+  const c = countsFor(name);
+  const total = c.fanlar + c.soat + c.talaba + c.dars + store.study_calendar.filter(r => r.year === name).length;
+  const msg = `“${name}” o‘quv yili va unga tegishli barcha ma’lumotlar (fanlar, yuklamalar, dars jadvali, talabalar) o‘chiriladi.\n\nJami: ${c.fanlar} fan, ${store.loads.filter(r => r.year === name).length} yuklama, ${c.dars} dars, ${c.talaba} talaba, ${store.study_calendar.filter(r => r.year === name).length} ta o‘quv jarayoni qatori.\n\nBu amalni qaytarib bo‘lmaydi. Davom etilsinmi?`;
+  if (!confirm(msg)) return;
+  if (total > 0 && !confirm('Rostdan ham o‘chirilsinmi? Bu ikkinchi tasdiqlash.')) return;
+  for (const e of [...YEARLY, 'study_calendar']) {
+    const { error } = await sb.from(e).delete().eq('year', name);
+    if (error) return toast(`${e} jadvalidan o‘chirib bo‘lmadi: ${error.message}`, true);
+  }
+  const row = store.academic_years.find(r => r.name === name);
+  const { error } = await sb.from('academic_years').delete().eq('id', row.id);
+  if (error) return toast('Yilni o‘chirib bo‘lmadi: ' + error.message, true);
+  toast(`${name} o‘chirildi`);
+  if (YEAR === name) { YEAR = null; try { localStorage.removeItem('registrator_year'); } catch {} }
+  await loadAll();
+}
+
+// ============ Menyu va manzil (#tab) ============
+const TITLES = { dashboard:'Bosh sahifa', years:'O‘quv yillari', calendar:'O‘quv jarayoni jadvali', settings:'Sozlamalar', ...Object.fromEntries(ENT_KEYS.map(k => [k, ENT[k].t])) };
+function show(tab) {
+  if (!TITLES[tab]) tab = 'dashboard';
+  document.querySelectorAll('.tab-content').forEach(s => s.hidden = s.id !== 'tab-' + tab);
+  document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  $('page-title').textContent = TITLES[tab];
+  if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab],[data-csv],[data-xl],[data-tpl],[data-imp],[data-add],[data-act],[data-yr],th[data-sort]');
+  if (!t) return;
+  if (t.dataset.tab) return show(t.dataset.tab);
+  if (t.dataset.yr) return handleYear(t.dataset.yr, t.dataset.name);
+  if (t.dataset.xl) return exportXlsx(t.dataset.xl);
+  if (t.dataset.tpl) return exportXlsx(t.dataset.tpl, true);
+  if (t.dataset.imp) {
+    if (ENT[t.dataset.imp].yearly && !requireYear()) return;
+    xlTarget = t.dataset.imp; return $('xlFile').click();
+  }
+  if (t.dataset.csv) return exportCsv(t.dataset.csv);
+  if (t.dataset.add) {
+    if (ENT[t.dataset.add].yearly && !requireYear()) return;
+    return openEntityForm(t.dataset.add);
+  }
+  const ent = t.closest('.tab-content').id.slice(4);
+  if (t.dataset.act === 'edit') return openEntityForm(ent, store[ent].find(r => String(r.id) === t.dataset.id));
+  if (t.dataset.act === 'del') return removeItem(ent, t.dataset.id);
+  const k = t.dataset.sort, s = sortState[ent];
+  sortState[ent] = { k, dir: s && s.k === k ? -s.dir : 1 };
+  renderTable(ent);
+});
+
+function handleYear(action, name) {
+  if (action === 'new') return openNewYear();
+  if (action === 'open') { setYear(name); return show('dashboard'); }
+  if (action === 'current') return setCurrentYear(name);
+  if (action === 'copy') return openCopyYear(name);
+  if (action === 'del') return deleteYear(name);
+}
+
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+$('yearSel').addEventListener('change', e => setYear(e.target.value));
+$('saveBtn').addEventListener('click', async () => {
+  if (!formSave) return;
+  const values = {};
+  for (const f of formSave.fields) {
+    const el = $('f-' + f.id);
+    values[f.id] = el ? el.value : '';
+  }
+  $('saveBtn').disabled = true;
+  const err = await formSave.onSave(values);
+  if (err) { $('modalErr').textContent = err; $('saveBtn').disabled = false; return; }
+  closeModal();
+});
+$('cancelBtn').addEventListener('click', closeModal);
+$('modalBg').addEventListener('mousedown', e => { if (e.target === $('modalBg')) closeModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('saveBtn').disabled) closeModal();
+  if (e.key === 'Enter' && $('modalBg').classList.contains('active') && e.target.tagName === 'INPUT') $('saveBtn').click();
+});
+
+function toast(msg, bad) {
+  const t = $('toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3500);
+}
+
+// ============ Boshlash ============
+$('menu').innerHTML = Object.keys(ICON).map(t => `<button data-tab="${t}"><span>${ICON[t]}</span> ${TITLES[t]}</button>`).join('');
+buildTabs();
+show(location.hash.slice(1));
+$('xlFile').addEventListener('change', onXlFile);
+
+// ============ O‘quv jarayoni jadvali (kalendar grafik) ============
+const UNIV = 'Samarqand davlat veterinariya meditsinasi, chorvachilik va biotexnologiyalar universiteti';
+const DEKAN = {
+  qurbanov: ['O‘quv-uslubiy boshqarma boshlig‘i', 'Sh.X.Qurbanov'],
+  niyozov: ['Veterinariya profilaktikasi va davolash fakulteti dekani', 'X.B.Niyozov'],
+  doskulov: ['Veterinariya diagnostikasi va oziq-ovqat xavfsizligi fakulteti dekani', 'V.M.Do‘skulov'],
+  xujamov: ['Chorvachilik va texnologiyalar fakulteti dekani v.b.', 'X.N.Xujamov'],
+  azamatov: ['Biotexnologiya va ekologiya fakulteti dekani v.v.b.', 'Sh.U.Azamatov'],
+  eshmurodov: ['Iqtisodiyot fakulteti dekani v.b.', 'U.T.Eshmurodov'],
+  hatamov: ['Xalqaro hamkorlik (xalqaro reyting va analitik tahlil) bo‘limi boshlig‘i', 'A.H.Hatamov'],
+  muxtarov: ['Magistratura bo‘lim boshlig‘i', 'E.A.Muxtarov']
+};
+const CAL_BASE = { '': 'Nazariy va amaliy ta’lim', A: 'Attestatsiyalar', T: 'Ta’tillar / yoki semestr', M: 'Malakaviy amaliyot',
+  FT: 'Fanlarni tanlash uchun ro‘yxatdan o‘tish', K: 'Kredit-modul ta’lim tizimiga kirish', D: 'Yakuniy davlat attestatsiyasi', G: 'GPA ko‘rsatkichlari hisoblash' };
+const pick = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k]]));
+const CAL_FORMS = {
+  kunduzgi:     { t: 'Kunduzgi', what: 'kunduzgi ta’lim shakli bo‘yicha bakalavriat ta’lim yo‘nalishlarining',
+                  legend: pick(CAL_BASE, ['', 'A', 'T', 'M', 'FT', 'D', 'G']), signs: ['qurbanov', 'niyozov', 'doskulov', 'xujamov', 'azamatov', 'eshmurodov'] },
+  qoshma:       { t: 'Qo‘shma dastur', what: 'kunduzgi ta’lim shakli bo‘yicha bakalavriat qo‘shma ta’lim dasturining',
+                  legend: pick(CAL_BASE, ['', 'A', 'T', 'M', 'FT', 'D', 'G']), signs: ['qurbanov', 'hatamov'] },
+  kechki:       { t: 'Kechki', what: 'kechki ta’lim shakli bo‘yicha bakalavriat ta’lim yo‘nalishlarining',
+                  legend: pick(CAL_BASE, ['', 'A', 'T', 'M', 'FT', 'K', 'D', 'G']), signs: ['qurbanov', 'doskulov', 'xujamov', 'azamatov', 'eshmurodov'] },
+  sirtqi:       { t: 'Sirtqi', what: 'sirtqi ta’lim shakli bo‘yicha bakalavriat ta’lim yo‘nalishlarining',
+                  legend: { ...pick(CAL_BASE, ['', 'A', 'T', 'M', 'FT', 'K', 'D', 'G']), N: 'O‘quv sessiyasi (asl nusxadagi shartli belgilarda izohlanmagan)' },
+                  signs: ['qurbanov', 'doskulov', 'xujamov', 'azamatov', 'eshmurodov'] },
+  masofaviy:    { t: 'Masofaviy', what: 'masofaviy ta’lim shakli bo‘yicha bakalavriat ta’lim yo‘nalishlarining',
+                  legend: pick(CAL_BASE, ['', 'A', 'T', 'M', 'FT', 'K', 'D', 'G']), signs: ['qurbanov', 'eshmurodov'] },
+  magistratura: { t: 'Magistratura', what: 'kunduzgi ta’lim shakli bo‘yicha magistratura mutaxassisliklarining',
+                  legend: { '': CAL_BASE[''], A: CAL_BASE.A, T: CAL_BASE.T, M: 'Magistrlik dissertatsiyasini tayyorlash', FT: CAL_BASE.FT,
+                            I: 'Ilmiy amaliyot (tajriba orttirish)', D: CAL_BASE.D, G: CAL_BASE.G }, signs: ['qurbanov', 'muxtarov'] }
+};
+// Har bir o‘quv yili uchun tasdiqlash ma’lumoti (yangi yil uchun shu yerga qo‘shing)
+const CAL_APPROVAL = {
+  '2026/2027': { who: 'O‘quv ishlari bo‘yicha prorektor v.b.', name: 'A.A.Nurniyozov', council: '2026-yil 29-avgustdagi 1-son' }
+};
+const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktyabr', 'noyabr', 'dekabr'];
+
+let calForm = (() => { try { return localStorage.getItem('registrator_calform') || 'kunduzgi'; } catch { return 'kunduzgi'; } })();
+if (!CAL_FORMS[calForm]) calForm = 'kunduzgi';
+let calBrush = 'T';
+const calDirty = new Map();      // id -> asl haftalar (bekor qilish uchun)
+let calPaint = null;             // sichqoncha bilan bo‘yash holati
+
+// 1-hafta: 1-sentabr tushgan haftaning dushanbasi; hafta dushanba–shanba
+function calWeeks(y) {
+  const start = new Date(Date.UTC(+y.slice(0, 4), 8, 1));
+  start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7);
+  return Array.from({ length: 52 }, (_, i) => {
+    const a = new Date(start); a.setUTCDate(start.getUTCDate() + 7 * i);
+    const b = new Date(a); b.setUTCDate(a.getUTCDate() + 5);
+    return { a, b, m: b.getUTCMonth() };
+  });
+}
+
+const calRows = () => (YEAR ? store.study_calendar.filter(r => r.year === YEAR && r.form === calForm) : [])
+  .slice().sort((a, b) => (a.sort - b.sort) || (a.id - b.id));
+const weeksOf = r => Array.isArray(r.weeks) && r.weeks.length === 52 ? r.weeks : Array.from({ length: 52 }, (_, i) => (r.weeks || [])[i] || '');
+
+function calSummary(w) {
+  const n = c => w.filter(x => x === c).length;
+  return { tal: n('') + n('N'), att: n('A'), amal: n('M') + n('I'), tatil: n('T'), dav: n('D') };
+}
+
+function renderCalendar() {
+  if (!$('calWrap')) return;
+  const F = CAL_FORMS[calForm];
+  $('calYearBadge').textContent = YEAR || '';
+  const all = YEAR ? store.study_calendar.filter(r => r.year === YEAR) : [];
+  $('calForms').innerHTML = Object.entries(CAL_FORMS).map(([k, f]) =>
+    `<button role="tab" type="button" data-calform="${k}" class="${k === calForm ? 'active' : ''}" aria-selected="${k === calForm}">${esc(f.t)}<small>${all.filter(r => r.form === k).length || ''}</small></button>`).join('');
+  if (!F.legend[calBrush] && calBrush !== '') calBrush = 'T';
+  $('calPalette').innerHTML = Object.entries(F.legend).map(([c, l]) =>
+    `<button type="button" data-brush="${esc(c)}" class="c-${c || 'x'} ${c === calBrush ? 'sel' : ''}" title="${esc(l)}">${c ? esc(c) : '⌫'}</button>`).join('');
+  $('calSave').disabled = !calDirty.size;
+  $('calUndo').disabled = !calDirty.size;
+  $('calSave').textContent = calDirty.size ? `💾 Saqlash (${calDirty.size})` : '💾 Saqlash';
+
+  if (loadErr.study_calendar) { $('calWrap').innerHTML = `<div class="cal-empty">${esc(loadErr.study_calendar)}</div>`; $('calFoot').innerHTML = ''; return; }
+  if (!YEAR) { $('calWrap').innerHTML = '<div class="cal-empty">Avval o‘quv yilini yarating yoki tanlang.</div>'; $('calFoot').innerHTML = ''; return; }
+
+  let rows = calRows();
+  const courses = [...new Set(rows.map(r => r.course))].sort((a, b) => a - b);
+  const cs = $('calCourse'), cv = cs.value;
+  cs.innerHTML = '<option value="">Barcha bosqichlar</option>' + courses.map(c => `<option value="${c}">${c}-bosqich</option>`).join('');
+  cs.value = courses.includes(+cv) ? cv : '';
+  const q = norm($('calQ').value);
+  if (q) rows = rows.filter(r => [r.shifr, r.name, r.groups].some(v => norm(v).includes(q)));
+  if (cs.value) rows = rows.filter(r => String(r.course) === cs.value);
+
+  const W = calWeeks(YEAR);
+  const months = [];
+  W.forEach((w, i) => { const last = months[months.length - 1]; if (last && last.m === w.m) last.n++; else months.push({ m: w.m, n: 1 }); });
+  const head = `<thead>
+    <tr><th class="fx f1" rowspan="4">Shifr</th><th class="fx f2" rowspan="4">Ta’lim yo‘nalishining nomi</th>
+      <th class="fx f3" rowspan="4" title="Bosqich">Bosq.</th><th class="fx f4" rowspan="4">Guruhlar</th><th class="fx f5" rowspan="4" title="Oqimlar">Oq.</th>
+      ${months.map(m => `<th colspan="${m.n}">${MONTHS[m.m]}</th>`).join('')}
+      <th class="sm" rowspan="4" title="Nazariy va amaliy ta’lim (haftalar)">Ta’lim</th><th class="sm" rowspan="4" title="Attestatsiya">Att.</th>
+      <th class="sm" rowspan="4" title="${calForm === 'magistratura' ? 'Ilmiy amaliyot + dissertatsiya' : 'Malakaviy amaliyot'}">Amal.</th>
+      <th class="sm" rowspan="4" title="Ta’til">Ta’til</th><th class="sm" rowspan="4" title="Yakuniy davlat attestatsiyasi">DA</th><th class="ra" rowspan="4"></th></tr>
+    <tr>${W.map(w => `<th>${w.a.getUTCDate()}</th>`).join('')}</tr>
+    <tr>${W.map(w => `<th>${w.b.getUTCDate()}</th>`).join('')}</tr>
+    <tr>${W.map((w, i) => `<th class="wkn">${i + 1}</th>`).join('')}</tr></thead>`;
+  const body = rows.map(r => {
+    const w = weeksOf(r), s = calSummary(w), dirty = calDirty.has(r.id);
+    return `<tr data-row="${r.id}"><td class="fx f1">${esc(r.shifr)}</td><td class="fx f2">${esc(r.name)}</td>
+      <td class="fx f3">${esc(r.course)}</td><td class="fx f4">${esc(r.groups)}</td><td class="fx f5">${r.streams ?? ''}</td>` +
+      w.map((c, i) => `<td class="wk c-${c || 'x'}${dirty && calDirty.get(r.id)[i] !== c ? ' dirty' : ''}" data-w="${i}">${esc(c)}</td>`).join('') +
+      `<td class="sm">${s.tal}</td><td class="sm">${s.att}</td><td class="sm">${s.amal}</td><td class="sm">${s.tatil}</td><td class="sm">${s.dav || ''}</td>
+      <td class="ra"><button type="button" data-calact="edit" data-id="${r.id}" title="Tahrirlash">✏️</button><button type="button" data-calact="del" data-id="${r.id}" title="O‘chirish">🗑</button></td></tr>`;
+  }).join('');
+  $('calWrap').innerHTML = rows.length ? `<table class="cal">${head}<tbody>${body}</tbody></table>`
+    : `<div class="cal-empty">${calRows().length ? 'Hech narsa topilmadi.' : `${esc(YEAR)} o‘quv yilida “${esc(F.t)}” grafigi hali yo‘q. “+ Qator”, “Import” yoki “Boshqa yildan nusxa” orqali qo‘shing.`}</div>`;
+
+  $('calFoot').innerHTML = `<div class="cal-signs">${F.signs.map(k => `<span>${esc(DEKAN[k][0])}</span><b>${esc(DEKAN[k][1])}</b>`).join('')}</div>
+    <div class="cal-legend">${Object.entries(F.legend).map(([c, l]) => `<span class="k c-${c || 'x'}">${esc(c)}</span><span>${esc(l)}</span>`).join('')}</div>`;
+  const ap = CAL_APPROVAL[YEAR] || { who: 'O‘quv ishlari bo‘yicha prorektor', name: '________________', council: '______________________' };
+  $('calPrintHead').innerHTML = `<div class="l">“TASDIQLAYMAN”<br>${esc(ap.who)}<br>__________ ${esc(ap.name)}<br>“___” ________ ${esc(YEAR.slice(0, 4))}-yil</div>
+    <div><b>${esc(UNIV)} ${esc(F.what)} ${esc(YEAR.replace('/', '-'))}-o‘quv yili uchun o‘quv jarayoni jadvali</b></div>
+    <div class="r">Universitet kengashining<br>${esc(ap.council)}<br>yig‘ilishida tasdiqlangan</div>`;
+}
+
+// Bo‘yash: bosib turib surish
+function calApply(td) {
+  const tr = td.closest('tr[data-row]'); if (!tr) return;
+  const id = Number(tr.dataset.row), i = Number(td.dataset.w);
+  const r = store.study_calendar.find(x => x.id === id); if (!r) return;
+  const w = weeksOf(r).slice();
+  if (w[i] === calBrush) return;
+  if (!calDirty.has(id)) calDirty.set(id, weeksOf(r).slice());
+  w[i] = calBrush; r.weeks = w;
+  td.className = `wk c-${calBrush || 'x'}${calDirty.get(id)[i] !== calBrush ? ' dirty' : ''}`;
+  td.textContent = calBrush;
+  if (calDirty.get(id).every((c, k) => c === w[k])) calDirty.delete(id);
+  const s = calSummary(w), sm = tr.querySelectorAll('td.sm');
+  [s.tal, s.att, s.amal, s.tatil, s.dav || ''].forEach((v, k) => sm[k].textContent = v);
+  $('calSave').disabled = $('calUndo').disabled = !calDirty.size;
+  $('calSave').textContent = calDirty.size ? `💾 Saqlash (${calDirty.size})` : '💾 Saqlash';
+}
+
+async function calSave() {
+  if (!calDirty.size) return;
+  $('calSave').disabled = true;
+  let ok = 0, fail = 0;
+  for (const id of [...calDirty.keys()]) {
+    const r = store.study_calendar.find(x => x.id === id);
+    const { error } = await sb.from('study_calendar').update({ weeks: weeksOf(r) }).eq('id', id);
+    if (error) { fail++; console.error(error); } else { ok++; calDirty.delete(id); }
+  }
+  toast(fail ? `${ok} ta qator saqlandi, ${fail} tasida xatolik` : `${ok} ta qator saqlandi`, !!fail);
+  renderCalendar();
+}
+
+function calUndo() {
+  for (const [id, w] of calDirty) { const r = store.study_calendar.find(x => x.id === id); if (r) r.weeks = w; }
+  calDirty.clear(); renderCalendar();
+}
+
+function calRowForm(item) {
+  const v = item || {};
+  openForm(item ? 'Qatorni tahrirlash' : `Yangi qator — ${CAL_FORMS[calForm].t}`, [
+    { id: 'shifr', label: 'Shifr', type: 'text', maxlength: 12, val: v.shifr || '', placeholder: '60840100' },
+    { id: 'name', label: 'Ta’lim yo‘nalishi / mutaxassislik nomi', type: 'text', maxlength: 200, val: v.name || '' },
+    { id: 'course', label: 'Bosqich', type: 'sel', o: [1, 2, 3, 4, 5, 6].map(n => [n, n + '-bosqich']), val: v.course || 1 },
+    { id: 'groups', label: 'Guruhlar', type: 'text', maxlength: 40, val: v.groups || '', placeholder: '101-110' },
+    { id: 'streams', label: 'Oqimlar soni (bo‘sh qoldirish mumkin)', type: 'num', min: 0, max: 50, val: v.streams ?? '' },
+    ...(item ? [] : [{ id: 'tpl', label: 'Haftalarni to‘ldirish', type: 'sel', o: [['', 'Bo‘sh qator'], ...calRows().map(r => [r.id, 'Nusxa: ' + r.groups + ' — ' + r.name.slice(0, 40)])], val: '', hint: 'Shu shakldagi boshqa qatorning haftalarini nusxalash' }])
+  ], async f => {
+    const name = f.name.trim();
+    if (!name) return 'Yo‘nalish nomini kiriting.';
+    const st = String(f.streams).trim();
+    if (st && (!/^\d+$/.test(st) || +st > 50)) return 'Oqimlar soni 0–50 oralig‘idagi butun son bo‘lishi kerak.';
+    const payload = { shifr: f.shifr.trim(), name, course: +f.course, groups: f.groups.trim(), streams: st === '' ? null : +st };
+    let q;
+    if (item) q = sb.from('study_calendar').update(payload).eq('id', item.id);
+    else {
+      const src = f.tpl ? store.study_calendar.find(r => String(r.id) === String(f.tpl)) : null;
+      const sort = Math.max(0, ...calRows().map(r => r.sort || 0)) + 1;
+      q = sb.from('study_calendar').insert([{ ...payload, year: YEAR, form: calForm, sort, weeks: src ? weeksOf(src).slice() : Array(52).fill('') }]);
+    }
+    const { error } = await q;
+    if (error) return 'Saqlab bo‘lmadi: ' + error.message;
+    toast('Saqlandi');
+    await calReload();
+    return null;
+  });
+}
+
+async function calReload() {
+  const keep = new Map([...calDirty].map(([id]) => [id, weeksOf(store.study_calendar.find(r => r.id === id) || {})]));
+  try { store.study_calendar = await fetchTable('study_calendar'); delete loadErr.study_calendar; }
+  catch (err) { loadErr.study_calendar = friendlyError(err, 'study_calendar'); }
+  for (const [id, w] of keep) { const r = store.study_calendar.find(x => x.id === id); if (r) r.weeks = w; else calDirty.delete(id); }
+  renderCalendar();
+}
+
+async function calDelete(id) {
+  const r = store.study_calendar.find(x => x.id === id); if (!r) return;
+  if (!confirm(`“${r.groups} — ${r.name}” qatori o‘chirilsinmi? Bu amalni qaytarib bo‘lmaydi.`)) return;
+  const { error } = await sb.from('study_calendar').delete().eq('id', id);
+  if (error) return toast('O‘chirib bo‘lmadi: ' + error.message, true);
+  calDirty.delete(id); toast('O‘chirildi'); calReload();
+}
+
+function calCopyForm() {
+  const src = years().filter(y => y !== YEAR && store.study_calendar.some(r => r.year === y && r.form === calForm));
+  if (!src.length) return toast(`“${CAL_FORMS[calForm].t}” grafigi boshqa yillarda yo‘q`, true);
+  openForm(`“${CAL_FORMS[calForm].t}” grafigini nusxalash`, [
+    { id: 'from', label: 'Qaysi yildan?', type: 'sel', o: src.slice().reverse().map(y => [y, y]), val: src[src.length - 1],
+      hint: `Qatorlar ${YEAR} yiliga qo‘shiladi. Haftalar ham nusxalanadi — yangi yil sanalariga moslab tekshiring.` }
+  ], async v => {
+    if (calRows().length && !confirm(`${YEAR} yilida bu shaklda ${calRows().length} ta qator bor. Ularga qo‘shimcha ravishda nusxalansinmi?`)) return 'Bekor qilindi.';
+    const base = Math.max(0, ...calRows().map(r => r.sort || 0));
+    const list = store.study_calendar.filter(r => r.year === v.from && r.form === calForm).sort((a, b) => a.sort - b.sort)
+      .map((r, i) => ({ year: YEAR, form: calForm, shifr: r.shifr, name: r.name, course: r.course, groups: r.groups, streams: r.streams, weeks: weeksOf(r).slice(), sort: base + i + 1 }));
+    const { error } = await sb.from('study_calendar').insert(list);
+    if (error) return 'Nusxalab bo‘lmadi: ' + error.message;
+    toast(`${list.length} ta qator nusxalandi`);
+    await calReload();
+    return null;
+  });
+}
+
+function calExport() {
+  const rows = calRows();
+  if (!rows.length) return toast('Yuklab olish uchun ma’lumot yo‘q', true);
+  const hdr = ['Shifr', 'Yo‘nalish', 'Bosqich', 'Guruhlar', 'Oqimlar', ...Array.from({ length: 52 }, (_, i) => String(i + 1))];
+  const aoa = [hdr, ...rows.map(r => [r.shifr, r.name, r.course, r.groups, r.streams ?? '', ...weeksOf(r)])];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 10 }, { wch: 45 }, { wch: 7 }, { wch: 10 }, { wch: 7 }, ...Array(52).fill({ wch: 4 })];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, CAL_FORMS[calForm].t.slice(0, 31));
+  XLSX.writeFile(wb, `oquv_jarayoni_${calForm}_${YEAR.replace('/', '-')}.xlsx`);
+}
+
+let calImporting = false;
+async function calImportRows(aoa) {
+  const legend = CAL_FORMS[calForm].legend;
+  const hdr = (aoa[0] || []).map(h => hn(h));
+  const col = k => hdr.indexOf(hn(k));
+  const ci = { shifr: col('Shifr'), name: col('Yo‘nalish'), course: col('Bosqich'), groups: col('Guruhlar'), streams: col('Oqimlar'), w1: col('1') };
+  if (ci.name < 0 || ci.w1 < 0) return toast('Ustunlar mos kelmadi. Avval “⬇ Excel” bilan namuna yuklab oling.', true);
+  const good = [], errs = [];
+  const base = Math.max(0, ...calRows().map(r => r.sort || 0));
+  aoa.slice(1).forEach((row, i) => {
+    if (!row || !String(row[ci.name] ?? '').trim()) return;
+    const weeks = Array.from({ length: 52 }, (_, k) => String(row[ci.w1 + k] ?? '').trim().toUpperCase());
+    const bad = weeks.find(c => !(c in legend));
+    if (bad !== undefined) return errs.push(`${i + 2}-qator: “${bad}” belgisi bu shaklda yo‘q`);
+    const course = Number(row[ci.course]);
+    if (!(course >= 1 && course <= 6)) return errs.push(`${i + 2}-qator: bosqich 1–6 bo‘lishi kerak`);
+    const st = String(row[ci.streams] ?? '').trim();
+    good.push({ year: YEAR, form: calForm, shifr: String(row[ci.shifr] ?? '').trim(), name: String(row[ci.name]).trim(), course,
+      groups: String(row[ci.groups] ?? '').trim(), streams: /^\d+$/.test(st) ? +st : null, weeks, sort: base + good.length + 1 });
+  });
+  if (!good.length) return alert('Import qilib bo‘lmadi:\n' + (errs.slice(0, 10).join('\n') || 'Faylda qator yo‘q'));
+  if (!confirm(`${YEAR}, “${CAL_FORMS[calForm].t}” grafigiga ${good.length} ta qator qo‘shiladi.` +
+    (errs.length ? `\n\n${errs.length} ta qator o‘tkazib yuboriladi:\n${errs.slice(0, 10).join('\n')}` : '') + '\n\nDavom etilsinmi?')) return;
+  const { error } = await sb.from('study_calendar').insert(good);
+  if (error) return toast('Import xatosi: ' + error.message, true);
+  toast(`${good.length} ta qator import qilindi`);
+  calReload();
+}
+
+(function calInit() {
+  $('calForms').addEventListener('click', e => {
+    const b = e.target.closest('[data-calform]'); if (!b) return;
+    calForm = b.dataset.calform; try { localStorage.setItem('registrator_calform', calForm); } catch {}
+    $('calQ').value = ''; $('calCourse').value = '';
+    renderCalendar();
+  });
+  $('calPalette').addEventListener('click', e => {
+    const b = e.target.closest('[data-brush]'); if (!b) return;
+    calBrush = b.dataset.brush; renderCalendar();
+  });
+  $('calQ').addEventListener('input', renderCalendar);
+  $('calCourse').addEventListener('change', renderCalendar);
+  $('calSave').addEventListener('click', calSave);
+  $('calUndo').addEventListener('click', calUndo);
+  $('calAdd').addEventListener('click', () => { if (requireYear()) calRowForm(); });
+  $('calCopy').addEventListener('click', () => { if (requireYear()) calCopyForm(); });
+  $('calXl').addEventListener('click', () => { if (requireYear()) calExport(); });
+  $('calImp').addEventListener('click', () => { if (!requireYear()) return; calImporting = true; $('xlFile').click(); });
+  $('calPrint').addEventListener('click', () => {
+    if (!calRows().length) return toast('Chop etish uchun ma’lumot yo‘q', true);
+    document.body.classList.add('print-cal'); window.print(); document.body.classList.remove('print-cal');
+  });
+  $('calWrap').addEventListener('click', e => {
+    const b = e.target.closest('[data-calact]'); if (!b) return;
+    const id = Number(b.dataset.id);
+    if (b.dataset.calact === 'edit') calRowForm(store.study_calendar.find(r => r.id === id));
+    else calDelete(id);
+  });
+  $('calWrap').addEventListener('pointerdown', e => {
+    const td = e.target.closest('td.wk'); if (!td || e.button !== 0) return;
+    e.preventDefault(); calPaint = true; calApply(td);
+  });
+  $('calWrap').addEventListener('pointermove', e => {
+    if (!calPaint) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const td = el && el.closest && el.closest('td.wk');
+    if (td && $('calWrap').contains(td)) calApply(td);
+  });
+  document.addEventListener('pointerup', () => { calPaint = null; });
+  window.addEventListener('beforeunload', e => { if (calDirty.size) { e.preventDefault(); e.returnValue = ''; } });
+})();
+
+// ============ Kirish / chiqish ============
+function showLogin() {
+  for (const k of Object.keys(store)) store[k] = [];
+  calDirty.clear();
+  $('loginBg').hidden = false;
+  $('lgErr').textContent = '';
+  $('lgBtn').disabled = false;
+  setTimeout(() => $('lgEmail').focus(), 50);
+}
+
+async function onSignedIn(session) {
+  const email = session.user.email || '';
+  $('userEmail').textContent = email;
+  $('userAvatar').textContent = (email[0] || 'A').toUpperCase();
+  $('loginBg').hidden = true;
+  await loadAll();
+  // Hisob administratorlar ro‘yxatida bormi? (supabase_xavfsizlik.sql ishga tushirilgan bo‘lsa)
+  const { data, error } = await sb.rpc('is_app_admin');
+  if (!error && data === false) showBanner('Bu hisob administratorlar ro‘yxatida yo‘q, shuning uchun ma’lumotlar ko‘rinmaydi. Emailingizni app_admins jadvaliga qo‘shish kerak (supabase_xavfsizlik.sql, 3-bo‘lim).', 'warn');
+}
+
+$('loginForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const email = $('lgEmail').value.trim(), password = $('lgPass').value;
+  if (!email || !password) { $('lgErr').textContent = 'Email va parolni kiriting.'; return; }
+  $('lgBtn').disabled = true; $('lgErr').textContent = '';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  $('lgBtn').disabled = false;
+  if (error) {
+    $('lgErr').textContent = /invalid login/i.test(error.message) ? 'Email yoki parol noto‘g‘ri.'
+      : /not confirmed/i.test(error.message) ? 'Email tasdiqlanmagan. Supabase’da foydalanuvchini tasdiqlang.'
+      : 'Kirib bo‘lmadi: ' + error.message;
+    return;
+  }
+  $('lgPass').value = '';
+  onSignedIn(data.session);
+});
+
+$('logoutBtn').addEventListener('click', async () => {
+  await sb.auth.signOut();
+  showLogin();
+  renderAll();
+});
+
+(async function boot() {
+  if (!sb) { $('loginBg').hidden = true; return showBanner('Supabase kutubxonasi yuklanmadi. Internet aloqasini tekshiring.', 'warn'); }
+  const { data } = await sb.auth.getSession();
+  if (data.session) onSignedIn(data.session); else showLogin();
+  sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') showLogin(); });
+})();
+</script>
+</body>
+</html>
