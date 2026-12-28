@@ -26,6 +26,9 @@ const top_ = (t, id) => ID[t]?.get(id) || {};
 function xabar(t, xato) { const e = $('toast'); e.textContent = t; e.className = xato ? 'r' : ''; e.hidden = false; clearTimeout(xabar.t); xabar.t = setTimeout(() => e.hidden = true, xato ? 8000 : 3500); }
 function xatoMatn(e) {
   const m = String(e?.message || e || '');
+  if (/oqituvchilar_email/.test(m)) return 'Bu email boshqa o‘qituvchida yozilgan';
+  if (/not authorized/i.test(m)) return 'Xat yuborilmadi: Supabase’da o‘z pochtangiz (SMTP) hali ulanmagan';
+  if (/error sending|rate limit/i.test(m)) return 'Xat yuborilmadi: pochta sozlamasi noto‘g‘ri yoki soatlik chegara tugagan. Birozdan keyin urinib ko‘ring';
   if (/duplicate key|unique/i.test(m)) return 'Bunday yozuv allaqachon bor';
   if (/violates foreign key/i.test(m)) return 'Bu yozuv boshqa joyda ishlatilgan — avval o‘sha yozuvlarni o‘zgartiring';
   if (/row-level security|permission denied/i.test(m)) return 'Bu amal uchun ruxsatingiz yo‘q';
@@ -184,17 +187,21 @@ function kirishOyna() {
     ${K === 'yoz' ? '<label class="f">F.I.O.<input name="fio" required maxlength="120" autocomplete="name"></label>' : ''}
     ${K !== 'yangi' ? '<label class="f">Email (login)<input name="email" type="email" required autocomplete="email"></label>' : ''}
     ${K !== 'unut' ? `<label class="f">Parol<input name="parol" type="password" required minlength="8" autocomplete="${K === 'kir' ? 'current' : 'new'}-password"></label>` : ''}
-    ${kod ? '<label class="f">Kirish kodi (o‘quv bo‘limi beradi)<input name="kod" required placeholder="XXXX-XXXX-XXXX" autocomplete="off"></label>' : ''}
+    ${kod ? '<p class="mut">O‘quv bo‘limiga bergan emailingizni yozing: shu manzilga tasdiqlash xati keladi.</p><label class="f">Kirish kodi (faqat berilgan bo‘lsa)<input name="kod" placeholder="XXXX-XXXX-XXXX" autocomplete="off"></label>' : ''}
     <button class="btn pri" style="justify-content:center">${{ kir: 'Kirish', yoz: 'Ro‘yxatdan o‘tish', unut: 'Havola yuborish', yangi: 'Saqlash' }[K]}</button>
     <div class="al">${K === 'kir' ? '<button type="button" data-do="kRejim" data-r="yoz">Ro‘yxatdan o‘tish</button><button type="button" data-do="kRejim" data-r="unut">Parolni unutdim</button>' : '<button type="button" data-do="kRejim" data-r="kir">Kirish oynasi</button>'}</div></form></div>`;
   $('kForm').onsubmit = e => { e.preventDefault(); band(async () => {
     const f = Object.fromEntries(new FormData(e.target)), uy = location.origin + location.pathname; try { localStorage.setItem('kKim', kKim); } catch { }
     if (K === 'kir') await q(sb.auth.signInWithPassword({ email: f.email, password: f.parol }));
-    if (K === 'yoz') { kodSaqla(f.kod ? { email: f.email.toLowerCase(), kod: f.kod } : null); const d = await q(sb.auth.signUp({ email: f.email, password: f.parol, options: { data: { fio: f.fio }, emailRedirectTo: uy } })); if (!d.session) { kRejim = 'kir'; kirishOyna(); xabar('Pochtangizga tasdiqlash havolasi yuborildi'); } }
+    if (K === 'yoz') { kodSaqla(f.kod ? { email: f.email.toLowerCase(), kod: f.kod } : null); const d = await q(sb.auth.signUp({ email: f.email, password: f.parol, options: { data: { fio: f.fio }, emailRedirectTo: uy } })); if (!d.session) xatKutish(f.email); }
     if (K === 'unut') { await q(sb.auth.resetPasswordForEmail(f.email, { redirectTo: uy })); xabar('Agar email ro‘yxatda bo‘lsa, havola yuborildi'); }
     if (K === 'yangi') { await q(sb.auth.updateUser({ password: f.parol })); kRejim = 'kir'; await kirdi(); }
   }); };
 }
+function xatKutish(email) {
+  kRejim = 'kir'; $('app').innerHTML = `<div class="kirish"><form><h1>Pochtangizni tekshiring</h1><p><b>${esc(email)}</b> manziliga xat yuborildi. Undagi havolani bossangiz, tizim o‘zi ochiladi.</p><p class="mut">Xat ko‘rinmasa, “Spam” papkasiga qarang. Avval ro‘yxatdan o‘tgan bo‘lsangiz, yangi xat kelmaydi: kirish oynasidan foydalaning.</p><button type="button" class="btn" data-do="xatQayta" data-e="${esc(email)}">Xatni qayta yuborish</button><button type="button" class="btn pri" data-do="kRejim" data-r="kir">Kirish oynasi</button></form></div>`;
+}
+DO.xatQayta = async d => { await q(sb.auth.resend({ type: 'signup', email: d.e, options: { emailRedirectTo: location.origin + location.pathname } })); xabar('Xat qayta yuborildi'); };
 // ro‘yxatdan o‘tishda yozilgan kod: email tasdiqlangach, birinchi kirishda ishlatiladi
 function kodSaqla(x) { try { x ? localStorage.setItem('kKod', JSON.stringify(x)) : localStorage.removeItem('kKod'); } catch { } }
 DO.kKim = d => { const f = new FormData($('kForm')); kKim = d.k; kirishOyna(); for (const [k, v] of f) if ($('kForm').elements[k]) $('kForm').elements[k].value = v; };
@@ -206,6 +213,7 @@ async function kirdi() {
   if (!S.men) throw new Error('Profil topilmadi — 01_baza.sql ishga tushirilganini tekshiring');
   let k = null; try { k = JSON.parse(localStorage.getItem('kKod')); } catch { }
   if (k && k.email === String(user.email).toLowerCase()) { kodSaqla(null); if (S.men.rol === 'talaba') { try { await q(sb.rpc('kod_ishlat', { k: k.kod })); S.men = await q(sb.from('profillar').select('*').eq('id', user.id).single()); } catch (e) { xabar('Kod qabul qilinmadi: ' + xatoMatn(e) + '. Uni “Xodimman, kodim bor” bo‘limida qayta yozing.', true); } } }
+  if (S.men.rol === 'talaba') { const r = await q(sb.rpc('email_ulan')).catch(() => null); if (r) { S.men = await q(sb.from('profillar').select('*').eq('id', user.id).single()); xabar(`Xush kelibsiz! ${ROL[r]} oynasi ochildi`); } else if (kKim !== 'talaba' && !k) xabar('Emailingiz xodimlar ro‘yxatida topilmadi yoki tasdiqlanmagan. O‘quv bo‘limiga murojaat qiling.', true); }
   await refs(); if (talabami() && guruhimiz().yil_id) S.yil = guruhimiz().yil_id; await yilMalumot(); await chiz();
 }
 SAHIFA.kod = () => `<div class="ust"><h1>Kirish kodi</h1></div>
@@ -216,6 +224,7 @@ SAHIFA.kod.keyin = () => $('kodF').onsubmit = e => { e.preventDefault(); band(as
 async function boshla() {
   if (!SUPABASE_URL || !SUPABASE_KEY) { $('app').innerHTML = '<div class="bosh"><h1>Baza hali ulanmagan</h1><p>config.js fayliga Supabase manzili va Publishable kalitni yozing (YORIQNOMA.md, 3-qadam).</p></div>'; return; }
   if (/^sb_secret_/.test(SUPABASE_KEY) || !/^https?:\/\//.test(SUPABASE_URL)) { $('app').innerHTML = '<div class="bosh"><h1>config.js noto‘g‘ri to‘ldirilgan</h1><p>SUPABASE_URL — https:// bilan boshlanadigan manzil, SUPABASE_KEY — sb_publishable_ bilan boshlanadigan kalit. Secret kalitni bu yerga yozmang; yozib yuborgan bo‘lsangiz, uni Supabase’da o‘chiring.</p></div>'; return; }
+  const xh = new URLSearchParams(location.hash.slice(1)); if (xh.get('error')) { history.replaceState(null, '', location.pathname); setTimeout(() => xabar('Havola eskirgan yoki ishlatilgan. Kirib ko‘ring yoki yangi xat so‘rang.', true), 800); }
   sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   sb.auth.onAuthStateChange((h) => setTimeout(() => band(async () => {
     if (h === 'PASSWORD_RECOVERY') { kRejim = 'yangi'; S.men = null; return kirishOyna(); }
