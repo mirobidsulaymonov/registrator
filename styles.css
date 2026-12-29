@@ -83,3 +83,4 @@ table.kal{font-size:11.5px;width:auto}table.kal th,table.kal td{padding:3px;bord
 .yon b.log{display:flex;align-items:center;gap:11px}.yon b.log img{flex:none}
 .ega{display:grid;gap:6px;margin-top:8px}.ega>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;background:var(--pan);border-radius:7px;padding:7px 10px;font-size:14px}.amal{display:inline-flex;flex-wrap:wrap;gap:6px}
 @media(max-width:1000px){.yon b.log{display:none}}@media(max-height:760px){.kirish{padding:12px}.unv img{width:96px;height:96px}.kirish form{padding:20px 24px;gap:9px}.unv{padding-bottom:10px}}
+.labt select{width:100%;min-width:170px}.labt td{vertical-align:middle}.labt thead td{background:var(--pan);font-weight:600;font-size:13px}.labt tr.zid td{background:var(--red2)}.labt tr.zid select{border-color:var(--red)}.ega small{display:block;color:var(--mut)}#labI:empty{display:none}

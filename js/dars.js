@@ -20,19 +20,23 @@ function mashgulotlar(f) {
     }
     if (r.guruh !== G.length && (r.amaliy || r.seminar)) mu.push([r, `rejada ${r.guruh} guruh, ro‘yxatda ${G.length} ta`]);
     for (const t of ['amaliy', 'seminar']) if (r[t]) for (const g of G) bir.push([t, [g], 0, son(g.talaba_soni), r[t]]);
-    if (r.lab) { const kg = G.map(g => Math.max(1, Math.ceil(son(g.talaba_soni) / lab))), j = yig(kg, x => x); if (j !== r.kichik) mu.push([r, `rejada ${r.kichik} kichik guruh, talaba soni bo‘yicha ${j} ta`]);
+    if (r.lab) { const kg = labBol(r).G.length === G.length ? G.map(g => labBol(r).kg[labBol(r).G.indexOf(g)]) : G.map(g => Math.max(1, Math.ceil(son(g.talaba_soni) / lab))), j = yig(kg, x => x); if (j !== r.kichik) mu.push([r, `rejada ${r.kichik} kichik guruh, talaba soni bo‘yicha ${j} ta`]);
       G.forEach((g, i) => kg[i] === 1 ? bir.push(['lab', [g], 0, son(g.talaba_soni), r.lab]) : bolak(son(g.talaba_soni), kg[i]).forEach((n, m) => bir.push(['lab', [g], m + 1, n, r.lab]))); }
-    const qol = {}; for (const t of r.taq) (qol[t.tur] ||= []).push({ oq: t.oqituvchi_id, s: son(t.soat) }); const yoq = {};
+    const qol = {}; for (const t of r.taq) (qol[t.tur] ||= []).push({ oq: t.oqituvchi_id, s: son(t.soat) }); const yoq = {}, aniq = new Map(r.labg.map(x => [x.guruh_id + '_' + x.kichik, x.oqituvchi_id])), yarmi = new Map(); let zid = 0;
+    bir.sort((a, b) => (b[0] === 'lab' && aniq.has(b[1][0].id + '_' + b[2])) - (a[0] === 'lab' && aniq.has(a[1][0].id + '_' + a[2])));   // aniq biriktirilganlar oldin
     for (const [tur, gr, kichik, n, soat] of bir) {
-      let h = soat; const bol = [], A = qol[tur] || [];
+      let h = soat; const bol = []; let A = qol[tur] || [];
+      if (tur === 'lab') { const o = aniq.get(gr[0].id + '_' + kichik), b = yarmi.get(gr[0].id) || []; A = o ? A.filter(z => z.oq === o) : kichik ? [...A.filter(z => !b.includes(z.oq))] : A; if (!A.some(z => z.s > 0) && (qol.lab || []).some(z => z.s > 0)) zid++; }
       while (h > 0) { const x = A.filter(z => z.s >= h).sort((a, b) => a.s - b.s)[0] || A.filter(z => z.s > 0).sort((a, b) => b.s - a.s)[0]; if (!x) break; const y = Math.min(h, x.s); x.s -= y; h -= y; const o = bol.find(z => z.oq === x.oq); o ? o.s += y : bol.push({ oq: x.oq, s: y }); }
+      if (tur === 'lab' && kichik) yarmi.set(gr[0].id, [...(yarmi.get(gr[0].id) || []), ...bol.map(x => x.oq)]);
       if (h > 0) yoq[tur] = (yoq[tur] || 0) + h;
       for (const { oq, s } of bol) {
         let j = Math.ceil(s / 2); const toliq = Math.floor(j / W), qoldiq = j - toliq * W, el = Array.from({ length: toliq }, () => [false, W]); if (qoldiq) el.push(qoldiq <= Math.ceil(W / 2) ? [true, qoldiq] : [false, qoldiq]);
-        el.forEach(([yarim, marta], i) => ses.push({ kalit: `${r.id}|${tur}|${gr.map(g => g.id).join('.')}|${kichik}|${oq}#${i + 1}`, reja_id: r.id, tur, gr: gr.map(g => g.id), kichik, n, oq, smena, kaf: r.kafedra_id, yarim, marta, band: top_('oqituvchilar', oq).band_kunlar || [] }));
+        el.forEach(([yarim, marta], i) => ses.push({ juft: tur === 'lab' && kichik ? `${r.id}|${gr[0].id}#${i + 1}` : null, kalit: `${r.id}|${tur}|${gr.map(g => g.id).join('.')}|${kichik}|${oq}#${i + 1}`, reja_id: r.id, tur, gr: gr.map(g => g.id), kichik, n, oq, smena, kaf: r.kafedra_id, yarim, marta, band: top_('oqituvchilar', oq).band_kunlar || [] }));
       }
     }
-    for (const t in yoq) mu.push([r, `${TUR[t]}: ${fmt(yoq[t])} soatga o‘qituvchi berilmagan`]);
+    if (zid) mu.push([r, `${zid} ta kichik guruhga ikkinchi laboratoriya o‘qituvchisi kerak (kichik guruhlar bir vaqtda o‘qiydi)`]);
+    for (const t in yoq) if (t !== 'lab' || !zid) mu.push([r, `${TUR[t]}: ${fmt(yoq[t])} soatga o‘qituvchi berilmagan`]);
   }
   return { ses, mu, chet: [...chet] };
 }
@@ -71,10 +75,10 @@ DO.darsA = () => {
   oyna(`<h2>Jadvalni avtomatik tuzish</h2><p>${D_.ses.length} ta mashg‘ulot, ${S.xonalar.filter(x => x.faol).length} ta auditoriya, haftada ${meyor('hafta_kunlari') || 5} kun, semestrda ${meyor('hafta_soni') || 15} hafta hisobida.</p><p>${D_.dars.length ? `Hozirgi jadval yangisiga almashadi${q_ ? `, qulflangan ${q_} ta dars joyida qoladi` : ''}.` : 'O‘qituvchi, guruh va auditoriya bir vaqtda ikki joyda bo‘lmaydi, xona sig‘imi hisobga olinadi.'}</p><p id="tzH" class="mut"></p>${oxir('Tuzish')}`, async () => {
     const f = faslJ(), qf = new Map(D_.dars.filter(d => d.qulf).map(d => [d.kalit, d])), ses = D_.ses.map(s => ({ ...s, qulf: qf.get(s.kalit) || null })), eq = D_.eski.filter(d => d.qulf); if (eq.length) await q(sb.from('dars').delete().in('id', eq.map(d => d.id)));
     const n = await TUZ.tuz(ses, S.xonalar.filter(x => x.faol), S.vaqtlar, meyor('hafta_kunlari') || 5, { holat: (p, qol) => { if ($('tzH')) $('tzH').textContent = qol ? `Joy topilmagan ${qol} ta dars uchun qayta joylash…` : `Joylashtirilmoqda: ${Math.round(p * 100)}%`; } });
-    const ok = n.filter(x => x.kun && !x.s.qulf), yo = n.filter(x => !x.kun);
+    const ok = n.filter(x => x.kun && !x.s.qulf), yo = n.filter(x => !x.kun), jf = Object.values(guruhla(n.filter(x => x.kun && x.s.juft), x => x.s.juft)), ayri = jf.filter(a => new Set(a.map(x => `${x.kun}|${x.vaqt_id}|${x.hafta}`)).size > 1).length;
     await q(sb.rpc('jadval_saqla', { y: S.yil, f, a: ok.map(x => ({ kun: x.kun, vaqt_id: x.vaqt_id, hafta: x.hafta, xona_id: x.xona_id, oqituvchi_id: x.s.oq, reja_id: x.s.reja_id, tur: x.s.tur, guruhlar: x.s.gr, kichik: x.s.kichik, marta: x.s.marta, kalit: x.s.kalit })) }));
     D_.sabab = new Map(yo.map(x => [x.s.kalit, x.sabab])); await chiz(); const t = Object.entries(guruhla(yo, x => x.sabab));
-    setTimeout(() => oyna(`<h2>Jadval tuzildi</h2><p><b>${n.length - yo.length} / ${n.length}</b> ta mashg‘ulot joylashdi.</p>${yo.length ? `<p class="ogoh">Joylashmagan ${yo.length} ta:</p><ul>${t.map(([s, a]) => `<li>${esc(s)}: ${a.length} ta`).join('')}</ul><p>Auditoriya yoki juftlik qo‘shib qayta tuzing, yoki “Joylashmaganlar” ro‘yxatidan qo‘lda qo‘ying.</p>` : ''}<div class="oxir"><button class="btn pri">Yopish</button></div>`), 0);
+    setTimeout(() => oyna(`<h2>Jadval tuzildi</h2><p><b>${n.length - yo.length} / ${n.length}</b> ta mashg‘ulot joylashdi.</p>${ayri ? `<p class="ogoh">${ayri} ta laboratoriyada kichik guruhlar bir vaqtga tushmadi: shu paytda ikkinchi laboratoriya xonasi yoki o‘qituvchi band.</p>` : ''}${yo.length ? `<p class="ogoh">Joylashmagan ${yo.length} ta:</p><ul>${t.map(([s, a]) => `<li>${esc(s)}: ${a.length} ta`).join('')}</ul><p>Auditoriya yoki juftlik qo‘shib qayta tuzing, yoki “Joylashmaganlar” ro‘yxatidan qo‘lda qo‘ying.</p>` : ''}<div class="oxir"><button class="btn pri">Yopish</button></div>`), 0);
   });
 };
 DO.darsQ = () => oyna(`<h2>Joylashmagan mashg‘ulotlar</h2><div class="jad" style="max-height:60vh"><table><tbody>${D_.qoy.slice(0, 300).map(s => `<tr><td><b>${esc(fanN(ID.reja.get(s.reja_id)))}</b><small>${TUR[s.tur]}, ${esc(guruhN(s.gr, s.kichik))}, ${s.n} talaba · ${esc(top_('oqituvchilar', s.oq).fio)}${D_.sabab?.get(s.kalit) ? ' · ' + esc(D_.sabab.get(s.kalit)) : ''}</small><td><button type="button" class="btn sm" data-do="darsT" data-k="${esc(s.kalit)}">Qo‘yish</button>`).join('')}</tbody></table></div><div class="oxir"><button class="btn">Yopish</button></div>`, null, true);

@@ -1066,7 +1066,7 @@ end $$;
 create or replace function public.kaf_qulf(y bigint, k bigint) returns boolean language sql stable security definer set search_path = '' as
 $$ select exists (select 1 from public.kafedra_holat where yil_id = y and kafedra_id = k and holat in ('yuborildi','tasdiqlandi')) $$;
 create or replace function public.yuklama_amal(y bigint, k bigint, amal text, m text default null) returns text language plpgsql security definer set search_path = '' as $$
-declare h text; mud boolean := coalesce(public.mudirlik() = k, false); bol boolean := public.bolim(); qoldi numeric; n int; nomi text; ho text; o record; yn text;
+declare h text; mud boolean := coalesce(public.mudirlik() = k, false); bol boolean := public.bolim(); qoldi numeric; n int; nomi text; ho text; ho2 text; o record; yn text;
 begin
   if (select yopiq from public.yillar where id = y) then raise exception E'Bu o\u2018quv yili yopilgan'; end if;
   perform pg_advisory_xact_lock(770000 + k);
@@ -1076,6 +1076,9 @@ begin
     select count(*), coalesce(sum(y_jami),0) - coalesce((select sum(t.soat) from public.taqsimot t join public.reja r on r.id = t.reja_id where r.yil_id = y and r.kafedra_id = k),0) into n, qoldi from public.reja where yil_id = y and kafedra_id = k;
     if n = 0 then raise exception E'Kafedrada bu yil uchun fan yo\u2018q'; end if;
     if qoldi > 0 then raise exception E'Hali % soat taqsimlanmagan \u2014 avval hammasini taqsimlang', trim_scale(qoldi); end if;
+    select string_agg(distinct f.nom || ' (' || oq.fio || ')', ', ') into ho2 from public.taqsimot t join public.reja r on r.id = t.reja_id join public.fanlar f on f.id = r.fan_id join public.oqituvchilar oq on oq.id = t.oqituvchi_id
+      where r.yil_id = y and r.kafedra_id = k and t.tur = 'lab' and r.kichik > r.guruh and t.soat > r.lab * r.guruh;
+    if ho2 is not null then raise exception E'Laboratoriyaning ikkala yarmi bitta o\u2018qituvchida: %. Avval \u201cLaboratoriyani bo\u2018lish\u201d orqali ikkinchi o\u2018qituvchini belgilang', ho2; end if;
     insert into public.kafedra_holat (yil_id, kafedra_id, holat, kim) values (y, k, 'yuborildi', public.kimman()) on conflict (yil_id, kafedra_id) do update set holat = 'yuborildi', izoh = null, kim = excluded.kim, vaqt = now();
     perform public.bildir(null, true, nomi || ': ' || yn || ' yuklama taqsimoti tasdiqlashga yuborildi', ho);
   elsif amal = 'qaytarib_ol' and mud and h = 'yuborildi' then
@@ -1249,6 +1252,7 @@ end $$;
 create or replace function public.ochir_guruh(g bigint[]) returns void language plpgsql security definer set search_path = '' as $$
 begin
   if coalesce(cardinality(g), 0) = 0 then return; end if;
+  delete from public.lab_guruh where guruh_id = any(g);
   perform public.ochir_yil(array(select distinct yil_id from public.guruhlar where id = any(g)));
   delete from public.dars where guruhlar <@ g;
   update public.dars set guruhlar = array(select x from unnest(guruhlar) x where x <> all(g)) where guruhlar && g;
@@ -1345,7 +1349,7 @@ grant execute on function public.ochir(text,text,boolean), public.foydalanuvchi_
 -- ============================================================
 -- ga bo'sh: soatlar taqsimlanmagan holga qaytadi. dastur: 'qol' - tuzuvchisida qoladi, 'ber' - yangi o'qituvchiga o'tadi, 'ochir' - o'chiriladi
 create or replace function public.fan_almashtir(rid bigint, dan bigint, ga bigint default null, turi text default null, dastur text default 'qol') returns jsonb language plpgsql security definer set search_path = '' as $$
-declare r public.reja; t record; d public.dasturlar; o public.oqituvchilar; x record; bol boolean := public.bolim(); n int := 0; s numeric := 0; dk int := 0; doc int := 0;
+declare r public.reja; t record; d public.dasturlar; o public.oqituvchilar; x record; bol boolean := public.bolim(); n int := 0; s numeric := 0; dk int := 0; doc int := 0; band text;
 begin
   select * into r from public.reja where id = rid for update;
   if not found then raise exception E'Fan topilmadi \u2014 sahifani yangilang'; end if;
@@ -1357,6 +1361,15 @@ begin
     if not found or o.kafedra_id is distinct from r.kafedra_id or not o.faol then raise exception E'O\u2018qituvchi bu kafedrada ishlamaydi'; end if;
   end if;
   select * into d from public.dasturlar where reja_id = rid for update;
+  -- laboratoriya kichik guruhlari: yangi o'qituvchi shu guruhning ikkinchi yarmini o'tayotgan bo'lmasin
+  if coalesce(turi, 'lab') = 'lab' and exists (select 1 from public.lab_guruh where reja_id = rid and oqituvchi_id = dan) then
+    if ga is not null then
+      select string_agg(g.nom, ', ' order by g.nom) into band from public.lab_guruh a join public.lab_guruh b on b.reja_id = rid and b.guruh_id = a.guruh_id and b.oqituvchi_id = ga join public.guruhlar g on g.id = a.guruh_id where a.reja_id = rid and a.oqituvchi_id = dan;
+      if band is not null then raise exception E'% laboratoriyada % guruhning ikkinchi kichik guruhini o\u2018tadi, ikkalasi bir vaqtda. Boshqa o\u2018qituvchini tanlang yoki \u201cLaboratoriyani bo\u2018lish\u201ddan foydalaning', o.fio, band; end if;
+      update public.lab_guruh set oqituvchi_id = ga where reja_id = rid and oqituvchi_id = dan;
+    else delete from public.lab_guruh where reja_id = rid and oqituvchi_id = dan; end if;
+    perform set_config('app.lab', '1', true);
+  end if;
   for t in select * from public.taqsimot where reja_id = rid and oqituvchi_id = dan and (turi is null or tur = turi) order by id for update loop
     n := n + 1; s := s + t.soat;
     if ga is null then delete from public.taqsimot where id = t.id;
@@ -1389,4 +1402,88 @@ do $$ declare f text; begin
   end loop;
 end $$;
 grant execute on function public.fan_almashtir(bigint,bigint,bigint,text,text) to authenticated;
+-- ============================================================
+--  11. LABORATORIYA: guruh bir vaqtda kichik guruhlarga bo'linadi, har birida boshqa o'qituvchi
+-- ============================================================
+create table if not exists public.lab_guruh (
+  id bigint generated by default as identity primary key,
+  reja_id bigint not null references public.reja(id) on delete cascade,
+  guruh_id bigint not null references public.guruhlar(id) on delete cascade,
+  kichik int not null default 0 check (kichik between 0 and 9),              -- 0: guruh bo'linmaydi
+  oqituvchi_id bigint not null references public.oqituvchilar(id) on delete cascade,
+  unique (reja_id, guruh_id, kichik)
+);
+create index if not exists lab_guruh_oq on public.lab_guruh (oqituvchi_id);
+drop trigger if exists amal_yoz on public.lab_guruh;
+create trigger amal_yoz after insert or update or delete on public.lab_guruh for each row execute function public.amal_yoz();
+alter table public.lab_guruh enable row level security;
+revoke all on public.lab_guruh from anon, authenticated;
+grant select on public.lab_guruh to authenticated;
+drop policy if exists oqish on public.lab_guruh;
+create policy oqish on public.lab_guruh for select to authenticated using ((select public.bolim()) or oqituvchi_id = (select public.oqituvchim())
+  or exists (select 1 from public.reja r where r.id = reja_id and r.kafedra_id = (select public.mudirlik())));
+
+-- Bitta o'qituvchi har guruhning faqat bitta yarmini oladi: eng ko'pi lab soati x guruhlar soni
+create or replace function public.lab_chegara() returns trigger language plpgsql security definer set search_path = '' as $$
+declare r public.reja;
+begin
+  if new.tur <> 'lab' or current_setting('app.lab', true) = '1' or current_setting('app.bekor', true) = '1' then return new; end if;
+  if tg_op = 'UPDATE' then if new.soat <= old.soat and new.oqituvchi_id = old.oqituvchi_id then return new; end if; end if;
+  select * into r from public.reja where id = new.reja_id;
+  if r.kichik > r.guruh and new.soat > r.lab * r.guruh then
+    raise exception E'Laboratoriyada guruh bir vaqtda ikkiga bo\u2018linadi: bitta o\u2018qituvchi har guruhning faqat bitta yarmini oladi, ko\u2018pi bilan % soat. Qolganini boshqa o\u2018qituvchiga bering', trim_scale(r.lab * r.guruh);
+  end if;
+  return new;
+end $$;
+drop trigger if exists lab_chegara on public.taqsimot;
+create trigger lab_chegara before insert or update on public.taqsimot for each row execute function public.lab_chegara();
+-- soat boshqa yo'l bilan o'zgarsa, eski guruhlar bog'lanishi olib tashlanadi
+create or replace function public.lab_moslash() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if old.tur = 'lab' and coalesce(current_setting('app.lab', true), '') <> '1' and coalesce(current_setting('app.bekor', true), '') <> '1' then
+    delete from public.lab_guruh where reja_id = old.reja_id and oqituvchi_id = old.oqituvchi_id;
+  end if;
+  return null;
+end $$;
+drop trigger if exists lab_moslash on public.taqsimot;
+create trigger lab_moslash after update or delete on public.taqsimot for each row execute function public.lab_moslash();
+
+-- a: [{"g": guruh, "k": kichik guruh raqami yoki 0, "o": o'qituvchi}] - fanning butun laboratoriya taqsimoti
+create or replace function public.lab_saqla(rid bigint, a jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r public.reja; x record; t record; n int; s text;
+begin
+  select * into r from public.reja where id = rid for update;
+  if not found then raise exception E'Fan topilmadi \u2014 sahifani yangilang'; end if;
+  if not (public.bolim() or coalesce(public.mudirlik() = r.kafedra_id, false)) then raise exception E'Ruxsat yo\u2018q'; end if;
+  if (select yopiq from public.yillar where id = r.yil_id) then raise exception E'Bu o\u2018quv yili yopilgan'; end if;
+  if public.kaf_qulf(r.yil_id, r.kafedra_id) then raise exception E'Kafedra yuklamasi tasdiqlashga yuborilgan yoki tasdiqlangan \u2014 avval uni qaytarib oling yoki o\u2018quv bo\u2018limidan qaytarishni so\u2018rang'; end if;
+  if jsonb_typeof(a) <> 'array' or jsonb_array_length(a) > 500 then raise exception E'Ma\u2019lumot noto\u2018g\u2018ri'; end if;
+  create temp table if not exists lab_y (g bigint, k int, o bigint) on commit drop;
+  delete from pg_temp.lab_y; insert into pg_temp.lab_y select z.g, z.k, z.o from jsonb_to_recordset(a) z(g bigint, k int, o bigint);
+  if exists (select 1 from pg_temp.lab_y l left join public.guruhlar g on g.id = l.g and g.yil_id = r.yil_id and g.yonalish_id = r.yonalish_id and g.shakl = r.shakl and g.kurs = r.kurs where g.id is null or l.k is null or l.k < 0) then raise exception E'Guruh bu fanga tegishli emas \u2014 sahifani yangilang'; end if;
+  if exists (select 1 from pg_temp.lab_y l left join public.oqituvchilar o on o.id = l.o and o.kafedra_id = r.kafedra_id where o.id is null) then raise exception E'O\u2018qituvchi bu kafedrada emas'; end if;
+  if exists (select 1 from pg_temp.lab_y group by g, k having count(*) > 1) or exists (select 1 from pg_temp.lab_y group by g having count(*) > 1 and min(k) = 0) then raise exception E'Bitta kichik guruh ikki marta berilgan'; end if;
+  select string_agg(q.nom, ', ' order by q.nom) into s from (select g.nom from pg_temp.lab_y l join public.guruhlar g on g.id = l.g group by g.id, g.nom, l.o having count(*) > 1) q;
+  if s is not null then raise exception E'% guruhning ikkala kichik guruhi bitta o\u2018qituvchiga berilgan. Ular bir vaqtda o\u2018qiydi \u2014 boshqa o\u2018qituvchini tanlang', s; end if;
+  select count(*) into n from pg_temp.lab_y;
+  if n > r.kichik then raise exception E'Rejada % ta kichik guruh, siz % ta berdingiz. O\u2018quv bo\u2018limi \u201cTalaba sonidan hisoblash\u201dni bosishi kerak', r.kichik, n; end if;
+  perform set_config('app.lab', '1', true);
+  delete from public.lab_guruh l where l.reja_id = rid and not exists (select 1 from pg_temp.lab_y y where y.g = l.guruh_id and y.k = l.kichik and y.o = l.oqituvchi_id);
+  insert into public.lab_guruh (reja_id, guruh_id, kichik, oqituvchi_id) select rid, y.g, y.k, y.o from pg_temp.lab_y y where not exists (select 1 from public.lab_guruh l where l.reja_id = rid and l.guruh_id = y.g and l.kichik = y.k) order by y.g, y.k;
+  -- soatlar: avval kamayadiganlar, keyin ko'payadiganlar
+  delete from public.taqsimot q where q.reja_id = rid and q.tur = 'lab' and not exists (select 1 from pg_temp.lab_y y where y.o = q.oqituvchi_id);
+  for x in select y.o, count(*) * r.lab soat, (select q.id from public.taqsimot q where q.reja_id = rid and q.tur = 'lab' and q.oqituvchi_id = y.o) tid,
+      coalesce((select q.soat from public.taqsimot q where q.reja_id = rid and q.tur = 'lab' and q.oqituvchi_id = y.o), 0) eski from pg_temp.lab_y y group by y.o order by count(*) * r.lab - coalesce((select q.soat from public.taqsimot q where q.reja_id = rid and q.tur = 'lab' and q.oqituvchi_id = y.o), 0) loop
+    if x.tid is null then insert into public.taqsimot (reja_id, oqituvchi_id, tur, soat) values (rid, x.o, 'lab', x.soat);
+    elsif x.soat <> x.eski then update public.taqsimot set soat = x.soat where id = x.tid; end if;
+  end loop;
+  perform set_config('app.lab', '', true);
+  return jsonb_build_object('berildi', n, 'jami', r.kichik);
+end $$;
+do $$ declare f text; begin
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('lab_saqla','lab_chegara','lab_moslash') loop
+    execute 'revoke all on function ' || f || ' from public, anon, authenticated';
+  end loop;
+end $$;
+grant execute on function public.lab_saqla(bigint,jsonb) to authenticated;
 notify pgrst, 'reload schema';

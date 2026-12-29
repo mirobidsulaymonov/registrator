@@ -81,3 +81,8 @@ Eski registrator manzilida ochilsin desangiz, `registrator` repozitoriysidagi es
 ## 11. Nima yuklamaga kiradi
 - **Kiradi**: ma’ruza, amaliy, seminar, laboratoriya, kurs ishi, bitiruv ishi, ochiq dars, to‘g‘ridan-to‘g‘ri malaka oshirish (144 soat). Yakuniy nazorat ham kiradi: kerak bo‘lmasa, *Yillar va sozlamalar*da me’yoriga 0 yozib, yuklamani qayta hisoblang.
 - **Kirmaydi**: mustaqil ta’lim, muqobil va masofaviy malaka oshirish. Ular faqat qayd etiladi.
+
+## 12. Laboratoriyani bo‘lish
+- *O‘qituvchilarga taqsimlash* → fan → **Laboratoriyani bo‘lish**. Har bir guruhning kichik guruhlariga alohida o‘qituvchi tanlanadi. “Hammasiga birdan” qatori butun ustunni to‘ldiradi.
+- Guruh bir vaqtda bo‘linadi, shuning uchun bitta o‘qituvchi bitta guruhning ikkala kichik guruhini ola olmaydi. Shunday taqsimot tasdiqlashga ham yuborilmaydi.
+- Dars jadvalida kichik guruhlar imkon boricha bir vaqtga, turli xonaga qo‘yiladi: kamida ikkita laboratoriya xonasi kiriting.

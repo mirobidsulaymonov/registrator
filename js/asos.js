@@ -66,18 +66,19 @@ async function refs(...qaysi) {
 async function yilMalumot() {
   if (!S.yil) { S.reja = []; S.taq = []; S.das = []; S.ish = []; S.khol = []; S.tan = []; S.top = []; return; }
   if (talabami()) return talabaMalumot();
-  const [r, t, d, ish, kh, tn, tp] = await Promise.all([
+  const [r, t, d, ish, lg, kh, tn, tp] = await Promise.all([
     hammasi(() => sb.from('reja').select('*').eq('yil_id', S.yil).order('id')),
     hammasi(() => sb.from('taqsimot').select('*, reja!inner(yil_id)').eq('reja.yil_id', S.yil).order('id')),
     hammasi(() => sb.from('dasturlar').select('id,reja_id,tuzuvchi_id,holat,izoh,ver,chop,muddat,topshirilgan,mudir_vaqt,mudir_kim,bolim_vaqt,bolim_kim,yangilangan,reja!inner(yil_id)').eq('reja.yil_id', S.yil).order('yaratilgan').order('id')),
     hammasi(() => sb.from('ishlar').select('*').eq('yil_id', S.yil).order('id')),
+    hammasi(() => sb.from('lab_guruh').select('*, reja!inner(yil_id)').eq('reja.yil_id', S.yil).order('id')),
     ...['kafedra_holat', 'tanishuv'].map(x => hammasi(() => sb.from(x).select('*').eq('yil_id', S.yil).order('id'))), hammasi(() => sb.from('topshiriqlar').select('*').eq('yil_id', S.yil).order('id', { ascending: false }))]);
   S.khol = kh; S.tan = tn; S.top = tp;
   S.reja = r; S.taq = t; S.das = d; S.ish = ish;
   ID.reja = new Map(r.map(x => [x.id, x]));
-  const tq = guruhla(t, x => x.reja_id), ds = new Map(d.map(x => [x.reja_id, x]));
+  const lgr = guruhla(lg, x => x.reja_id), tq = guruhla(t, x => x.reja_id), ds = new Map(d.map(x => [x.reja_id, x]));
   for (const x of r) {
-    x.taq = tq[x.id] || []; x.das = ds.get(x.id) || null;
+    x.taq = tq[x.id] || []; x.labg = lgr[x.id] || []; x.das = ds.get(x.id) || null;
     x.y = { maruza: son(x.y_maruza), amaliy: son(x.y_amaliy), seminar: son(x.y_seminar), lab: son(x.y_lab), kurs_ishi: son(x.kurs_soat), nazorat: son(x.nazorat_soat), bitiruv: son(x.bitiruv_soat), boshqa: son(x.boshqa) };
     x.q = {}; for (const k of TURLAR) x.q[k] = x.y[k] - yig(x.taq.filter(z => z.tur === k), z => z.soat);
     x.jami = son(x.y_jami); x.qoldi = yig(TURLAR, k => x.q[k]);
@@ -192,7 +193,7 @@ addEventListener('hashchange', () => { if (S.men) band(async () => { await SAQLO
 let AMAL = 'a0'; const yangiAmal = () => { AMAL = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
 for (const t of ['click', 'submit', 'change']) document.addEventListener(t, yangiAmal, true);
 // ---- oxirgi amalni bekor qilish ----
-const JN = { sozlamalar: 'sozlama', yillar: 'o‘quv yili', fakultetlar: 'fakultet', kafedralar: 'kafedra', yonalishlar: 'yo‘nalish', fanlar: 'fan nomi', lavozimlar: 'lavozim', oqituvchilar: 'o‘qituvchi', guruhlar: 'guruh', kontingent: 'kontingent', reja: 'rejadagi fan', taqsimot: 'o‘qituvchi soati', ishlar: 'darsdan tashqari ish', xonalar: 'auditoriya', vaqtlar: 'dars vaqti', study_calendar: 'o‘quv jarayoni qatori', dars: 'jadvaldagi dars', dasturlar: 'fan dasturi', talabalar: 'talaba ma’lumoti', tahsil: 'talaba', kafedra_holat: 'kafedra tasdig‘i', topshiriqlar: 'topshiriq', profillar: 'foydalanuvchi huquqi' }, AN = { I: 'qo‘shildi', U: 'o‘zgartirildi', D: 'o‘chirildi' };
+const JN = { sozlamalar: 'sozlama', yillar: 'o‘quv yili', fakultetlar: 'fakultet', kafedralar: 'kafedra', yonalishlar: 'yo‘nalish', fanlar: 'fan nomi', lavozimlar: 'lavozim', oqituvchilar: 'o‘qituvchi', guruhlar: 'guruh', kontingent: 'kontingent', reja: 'rejadagi fan', taqsimot: 'o‘qituvchi soati', ishlar: 'darsdan tashqari ish', xonalar: 'auditoriya', vaqtlar: 'dars vaqti', study_calendar: 'o‘quv jarayoni qatori', dars: 'jadvaldagi dars', dasturlar: 'fan dasturi', talabalar: 'talaba ma’lumoti', tahsil: 'talaba', kafedra_holat: 'kafedra tasdig‘i', topshiriqlar: 'topshiriq', profillar: 'foydalanuvchi huquqi', lab_guruh: 'laboratoriya kichik guruhi' }, AN = { I: 'qo‘shildi', U: 'o‘zgartirildi', D: 'o‘chirildi' };
 let OXIR = null;
 async function bekorKorsat(yashir) {
   const e = $('bekor'); if (!e) return; OXIR = null; e.innerHTML = ''; if (yashir || talabami()) return;
