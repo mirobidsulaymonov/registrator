@@ -78,7 +78,7 @@ const DX = (() => {
     out.push(blank()); out.push(blank());
     const ind = { l: 5100 };
     out.push(p(r('“TASDIQLAYMAN”', { b: true }), { al: 'center', ind, after: 120 }));
-    out.push(p(r(`${d.fakultet || '__________'} fakulteti dekani`, { b: true }), { al: 'center', ind, after: 120 }));
+    out.push(p(r(`${d.fakultet || '__________'} fakulteti dekani${d.dekanUnvon ? ', ' + d.dekanUnvon : ''}`, { b: true }), { al: 'center', ind, after: 120 }));
     out.push(p(r('_____________' + (d.dekan || '(F.I.O.)')), { al: 'center', ind, after: 120 }));
     const ts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.tasdiqSana || '');
     out.push(p(ts ? r(`${ts[1]}-yil  `) + r(`“ ${+ts[3]} ” ${MON[+ts[2] - 1]}`, { u: true })

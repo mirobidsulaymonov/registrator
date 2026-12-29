@@ -30,6 +30,7 @@ function xatoMatn(e) {
   if (/not authorized/i.test(m)) return 'Xat yuborilmadi: Supabase’da o‘z pochtangiz (SMTP) hali ulanmagan';
   if (/error sending|rate limit/i.test(m)) return 'Xat yuborilmadi: pochta sozlamasi noto‘g‘ri yoki soatlik chegara tugagan. Birozdan keyin urinib ko‘ring';
   if (/duplicate key|unique/i.test(m)) return 'Bunday yozuv allaqachon bor';
+  if (/Could not find the (function|'.*column)/i.test(m)) return 'Baza eski: yangi 01_baza.sql faylini Supabase SQL Editor’da ishga tushiring';
   if (/violates foreign key/i.test(m)) return 'Bu yozuv boshqa joyda ishlatilgan — avval o‘sha yozuvlarni o‘zgartiring';
   if (/row-level security|permission denied/i.test(m)) return 'Bu amal uchun ruxsatingiz yo‘q';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Internet aloqasi yo‘q yoki baza javob bermayapti';
@@ -188,7 +189,7 @@ addEventListener('hashchange', () => { if (S.men) band(async () => { await SAQLO
 let AMAL = 'a0'; const yangiAmal = () => { AMAL = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
 for (const t of ['click', 'submit', 'change']) document.addEventListener(t, yangiAmal, true);
 // ---- oxirgi amalni bekor qilish ----
-const JN = { sozlamalar: 'sozlama', yillar: 'o‘quv yili', fakultetlar: 'fakultet', kafedralar: 'kafedra', yonalishlar: 'yo‘nalish', fanlar: 'fan nomi', lavozimlar: 'lavozim', oqituvchilar: 'o‘qituvchi', guruhlar: 'guruh', kontingent: 'kontingent', reja: 'rejadagi fan', taqsimot: 'o‘qituvchi soati', ishlar: 'darsdan tashqari ish', xonalar: 'auditoriya', vaqtlar: 'dars vaqti', study_calendar: 'o‘quv jarayoni qatori', dars: 'jadvaldagi dars', dasturlar: 'fan dasturi', talabalar: 'talaba ma’lumoti', tahsil: 'talaba', kafedra_holat: 'kafedra tasdig‘i', topshiriqlar: 'topshiriq' }, AN = { I: 'qo‘shildi', U: 'o‘zgartirildi', D: 'o‘chirildi' };
+const JN = { sozlamalar: 'sozlama', yillar: 'o‘quv yili', fakultetlar: 'fakultet', kafedralar: 'kafedra', yonalishlar: 'yo‘nalish', fanlar: 'fan nomi', lavozimlar: 'lavozim', oqituvchilar: 'o‘qituvchi', guruhlar: 'guruh', kontingent: 'kontingent', reja: 'rejadagi fan', taqsimot: 'o‘qituvchi soati', ishlar: 'darsdan tashqari ish', xonalar: 'auditoriya', vaqtlar: 'dars vaqti', study_calendar: 'o‘quv jarayoni qatori', dars: 'jadvaldagi dars', dasturlar: 'fan dasturi', talabalar: 'talaba ma’lumoti', tahsil: 'talaba', kafedra_holat: 'kafedra tasdig‘i', topshiriqlar: 'topshiriq', profillar: 'foydalanuvchi huquqi' }, AN = { I: 'qo‘shildi', U: 'o‘zgartirildi', D: 'o‘chirildi' };
 let OXIR = null;
 async function bekorKorsat(yashir) {
   const e = $('bekor'); if (!e) return; OXIR = null; e.innerHTML = ''; if (yashir || talabami()) return;
@@ -239,7 +240,7 @@ async function kirdi() {
   const { data: { user } } = await sb.auth.getUser();
   if (!user) { S.men = null; return kirishOyna(); }
   S.men = await q(sb.from('profillar').select('*').eq('id', user.id).maybeSingle());
-  if (!S.men) throw new Error('Profil topilmadi — 01_baza.sql ishga tushirilganini tekshiring');
+  if (!S.men) { await sb.auth.signOut().catch(() => 0); kirishOyna(); return xabar('Hisobingiz topilmadi: u tizimdan olib tashlangan bo‘lishi mumkin. Qayta ro‘yxatdan o‘ting yoki o‘quv bo‘limiga murojaat qiling.', true); }
   let k = null; try { k = JSON.parse(localStorage.getItem('kKod')); } catch { }
   if (k && k.email === String(user.email).toLowerCase()) { kodSaqla(null); if (S.men.rol === 'talaba') { try { await q(sb.rpc('kod_ishlat', { k: k.kod })); S.men = await q(sb.from('profillar').select('*').eq('id', user.id).single()); } catch (e) { xabar('Kod qabul qilinmadi: ' + xatoMatn(e) + '. Uni “Xodimman, kodim bor” bo‘limida qayta yozing.', true); } } }
   if (S.men.rol === 'talaba') { const r = await q(sb.rpc('email_ulan')).catch(() => null); if (r) { S.men = await q(sb.from('profillar').select('*').eq('id', user.id).single()); xabar(`Xush kelibsiz! ${ROL[r]} oynasi ochildi`); } else if (kKim !== 'talaba' && !k) xabar('Emailingiz xodimlar ro‘yxatida topilmadi yoki tasdiqlanmagan. O‘quv bo‘limiga murojaat qiling.', true); }

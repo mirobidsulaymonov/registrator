@@ -227,6 +227,10 @@ alter table public.oqituvchilar add column if not exists email text;
 alter table public.oqituvchilar add column if not exists kirish_rol text not null default 'oqituvchi' check (kirish_rol in ('oqituvchi','mudir'));
 create unique index if not exists oqituvchilar_email on public.oqituvchilar (lower(email)) where email is not null;
 
+alter table public.fakultetlar add column if not exists dekan_unvon text;
+alter table public.kafedralar add column if not exists mudir text;
+alter table public.kafedralar add column if not exists mudir_unvon text;
+
 -- Mudirlar fanlarni umumiy bazadan o'zi tanlashi (yil bo'yicha ochiq/yopiq)
 alter table public.yillar add column if not exists tanlov boolean not null default true;
 -- Oxirgi amallarni bekor qilish uchun yozuvlarning eski holati
@@ -476,7 +480,7 @@ $$ update public.profillar p set guruh_id = x.id, yonalish_id = x.yonalish_id fr
 
 -- ---------- 6. FAN DASTURLARI: tuzish va tasdiqlash zanjiri ----------
 create or replace function public.reja_muqova(rid bigint) returns jsonb language sql stable security invoker set search_path = '' as $$
-  select jsonb_build_object('fan', f.nom, 'kod', f.kod, 'fakultet', fk.nom, 'dekan', fk.dekan, 'kafedra', k.nom,
+  select jsonb_build_object('fan', f.nom, 'kod', f.kod, 'fakultet', fk.nom, 'dekan', fk.dekan, 'dekanUnvon', fk.dekan_unvon, 'kafedra', k.nom,
     'yonKod', y.shifr, 'yonNom', y.nom, 'bilimKod', y.bilim_kod, 'bilimNom', y.bilim_nom, 'sohaKod', y.soha_kod, 'sohaNom', y.soha_nom,
     'shakl', r.shakl, 'oquvYili', yy.nom, 'semestr', r.semestr, 'kredit', r.kredit, 'tur', r.tur, 'tartib', r.tartib, 'kursIshi', r.kurs_ishi,
     'maruza', r.maruza, 'amaliy', r.amaliy, 'seminar', r.seminar, 'lab', r.lab, 'mustaqil', r.mustaqil,
@@ -714,18 +718,24 @@ begin
 end $$;
 
 -- ---------- 6e. OXIRGI AMALNI BEKOR QILISH ----------
+create or replace function public.amal_guruh() returns text language plpgsql stable security definer set search_path = '' as $$
+declare g text;
+begin
+  begin g := left(nullif(current_setting('request.headers', true), '')::json ->> 'x-amal', 60); exception when others then g := null; end;
+  return coalesce(g, 't' || txid_current());
+end $$;
 create or replace function public.amal_yoz() returns trigger language plpgsql security definer set search_path = '' as $$
-declare e jsonb; y jsonb; g text;
+declare e jsonb; y jsonb;
 begin
   if auth.uid() is null or current_setting('app.bekor', true) = '1' then return null; end if;
-  if tg_op <> 'INSERT' then e := to_jsonb(old) - 'data' - 'yangilangan'; end if;
+  -- o'chirilganda fan dasturi matni ham saqlanadi, bekor qilinsa to'liq qaytadi
+  if tg_op = 'DELETE' then e := to_jsonb(old) - 'yangilangan'; elsif tg_op = 'UPDATE' then e := to_jsonb(old) - 'data' - 'yangilangan'; end if;
   if tg_op <> 'DELETE' then y := to_jsonb(new) - 'data' - 'yangilangan'; end if;
   -- fan dasturi matnining avtomatik saqlanishi bu yerga yozilmaydi (muharrirning o'z tugmasi bor)
   if tg_table_name = 'dasturlar' and tg_op = 'UPDATE' and e -> 'ver' is distinct from y -> 'ver' then return null; end if;
   if e is not distinct from y then return null; end if;
-  begin g := left(nullif(current_setting('request.headers', true), '')::json ->> 'x-amal', 60); exception when others then g := null; end;
   insert into public.amallar (kim, guruh, rol, kaf, jadval, amal, eski, yangi)
-  values (auth.uid(), coalesce(g, 't' || txid_current()), public.rolim(), public.mudirlik(), tg_table_name, left(tg_op, 1), e, y);
+  values (auth.uid(), public.amal_guruh(), public.rolim(), public.mudirlik(), tg_table_name, left(tg_op, 1), e, y);
   return null;
 end $$;
 do $$ declare t text; begin
@@ -759,6 +769,10 @@ begin
     joriy := null;
     if r.amal <> 'D' then
       execute format('select to_jsonb(t) from public.%I t where t.%I::text = $1 for update', r.jadval, pk) into joriy using r.yangi ->> pk;
+      if r.jadval = 'profillar' then                    -- faqat o'chirish yo'lida yoziladi: rol va bog'lanish
+        if (joriy ->> 'rol', joriy ->> 'oqituvchi_id') is distinct from (r.yangi ->> 'rol', r.yangi ->> 'oqituvchi_id') then continue; end if;
+        joriy := r.yangi;
+      end if;
       -- shu orada yozuv o'zgargan bo'lsa, birovning ishini buzmaymiz
       farq := joriy is null or (joriy - 'data' - 'yangilangan') is distinct from r.yangi or (r.jadval = 'dasturlar' and r.amal = 'I' and joriy -> 'data' <> '{}'::jsonb);
       if farq then raise exception E'Bekor qilib bo\u2018lmaydi: bu yozuvni shu orada boshqa odam o\u2018zgartirgan'; end if;
@@ -1185,4 +1199,141 @@ create policy oqish on public.topshiriqlar for select to authenticated using ((s
 grant execute on function public.bildirishlar(), public.bildir_korildi(), public.talaba_yukla(bigint,jsonb), public.guruhga_taqsimla(bigint), public.talaba_kochir(bigint,bigint),
   public.yuklama_amal(bigint,bigint,text,text), public.tanishdim(bigint), public.topshiriq_yarat(bigint,text,text,text,date,bigint[],bigint[]), public.topshiriq_amal(bigint,text,text,text) to authenticated;
 grant usage on all sequences in schema public to authenticated;
+-- ============================================================
+--  9. O'CHIRISH: bog'liq yozuvlari bilan, foydalanuvchini olib tashlash, unvonlar
+-- ============================================================
+create or replace function public.ochir_yil(y bigint[]) returns void language plpgsql security definer set search_path = '' as $$
+declare n text;
+begin
+  select string_agg(nom, ', ' order by nom) into n from public.yillar where id = any(y) and yopiq;
+  if n is not null then raise exception E'Yopilgan % o\u2018quv yilida ishlatilgan \u2014 arxiv buzilmasligi uchun o\u2018chirilmaydi. Kerak bo\u2018lsa, avval \u201cYillar va sozlamalar\u201dda shu yilni oching', n; end if;
+end $$;
+-- rejadagi fanlar: soat taqsimoti, jadvaldagi darslari va fan dasturi bilan
+create or replace function public.ochir_reja(r bigint[]) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(cardinality(r), 0) = 0 then return; end if;
+  perform public.ochir_yil(array(select distinct yil_id from public.reja where id = any(r)));
+  update public.kafedra_holat h set holat = 'qaytarildi', izoh = E'Rejadan fan o\u2018chirildi \u2014 taqsimotni qayta tekshirib yuboring', kim = public.kimman(), vaqt = now()
+    where h.holat in ('yuborildi','tasdiqlandi') and exists (select 1 from public.reja x where x.id = any(r) and x.yil_id = h.yil_id and x.kafedra_id = h.kafedra_id);
+  update public.reja set oqim_bosh = null, oqim = 1 where oqim_bosh = any(r);
+  delete from public.dars where reja_id = any(r);
+  delete from public.taqsimot where reja_id = any(r);
+  delete from public.dasturlar where reja_id = any(r);
+  delete from public.reja where id = any(r);
+end $$;
+create or replace function public.ochir_oq(o bigint) returns void language plpgsql security definer set search_path = '' as $$
+declare p record;
+begin
+  perform public.ochir_yil(array(select r.yil_id from public.taqsimot t join public.reja r on r.id = t.reja_id where t.oqituvchi_id = o
+    union select r.yil_id from public.dasturlar d join public.reja r on r.id = d.reja_id where d.tuzuvchi_id = o
+    union select yil_id from public.ishlar where oqituvchi_id = o union select yil_id from public.dars where oqituvchi_id = o));
+  update public.kafedra_holat h set holat = 'qaytarildi', izoh = E'O\u2018qituvchi o\u2018chirildi \u2014 soatlarini boshqaga berib, qayta yuboring', kim = public.kimman(), vaqt = now()
+    where h.holat in ('yuborildi','tasdiqlandi') and exists (select 1 from public.taqsimot t join public.reja x on x.id = t.reja_id where t.oqituvchi_id = o and x.yil_id = h.yil_id and x.kafedra_id = h.kafedra_id);
+  delete from public.dars where oqituvchi_id = o;
+  delete from public.taqsimot where oqituvchi_id = o;
+  delete from public.ishlar where oqituvchi_id = o;
+  delete from public.dasturlar where tuzuvchi_id = o;
+  delete from public.topshiriqlar where oqituvchi_id = o;
+  for p in select id, rol from public.profillar where oqituvchi_id = o loop          -- hisobi qoladi, xodim huquqi olinadi
+    update public.profillar set oqituvchi_id = null, rol = case when rol in ('oqituvchi','mudir') then 'talaba' else rol end where id = p.id;
+    if auth.uid() is not null then insert into public.amallar (kim, guruh, rol, kaf, jadval, amal, eski, yangi)
+      select auth.uid(), public.amal_guruh(), public.rolim(), public.mudirlik(), 'profillar', 'U', jsonb_build_object('id', p.id, 'rol', p.rol, 'oqituvchi_id', o), jsonb_build_object('id', x.id, 'rol', x.rol, 'oqituvchi_id', null) from public.profillar x where x.id = p.id; end if;
+  end loop;
+  delete from public.oqituvchilar where id = o;
+end $$;
+-- guruhlar o'chirilsa: umumiy oqim darslarida qolgan guruhlar saqlanadi
+create or replace function public.ochir_guruh(g bigint[]) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(cardinality(g), 0) = 0 then return; end if;
+  perform public.ochir_yil(array(select distinct yil_id from public.guruhlar where id = any(g)));
+  delete from public.dars where guruhlar <@ g;
+  update public.dars set guruhlar = array(select x from unnest(guruhlar) x where x <> all(g)) where guruhlar && g;
+  update public.tahsil set guruh_id = null where guruh_id = any(g);
+  delete from public.guruhlar where id = any(g);
+end $$;
+
+-- Bitta yozuvni unga bog'liq hamma narsa bilan o'chiradi. sinov = true: hech narsa o'zgarmaydi, faqat nima o'chishini aytadi.
+create or replace function public.ochir(t text, i text, sinov boolean default false) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare n bigint; bosh bigint; j jsonb; x record; ism text; bor boolean; tl bigint[];
+begin
+  if t not in ('fakultetlar','kafedralar','yonalishlar','fanlar','oqituvchilar','kontingent','guruhlar','lavozimlar','xonalar','vaqtlar','reja') then raise exception E'Bu yozuv o\u2018chirilmaydi'; end if;
+  if t <> 'lavozimlar' then n := i::bigint; end if;
+  if not public.bolim() then
+    if t <> 'oqituvchilar' or public.mudirlik() is null or public.mudirlik() is distinct from (select kafedra_id from public.oqituvchilar where id = n) then raise exception E'Ruxsat yo\u2018q'; end if;
+    if exists (select 1 from public.dasturlar where tuzuvchi_id = n and holat in ('kafedra_tasdiq','tasdiqlangan')) or exists (select 1 from public.taqsimot q join public.reja r on r.id = q.reja_id where q.oqituvchi_id = n and public.kaf_qulf(r.yil_id, r.kafedra_id))
+      then raise exception E'O\u2018qituvchining tasdiqlangan yuklamasi yoki dasturi bor \u2014 uni o\u2018quv bo\u2018limi o\u2018chiradi'; end if;
+  end if;
+  if t = 'oqituvchilar' and n = public.oqituvchim() then raise exception E'O\u2018zingizni o\u2018chira olmaysiz'; end if;
+  execute format('select exists (select 1 from public.%I where %I::text = $1)', t, case when t = 'lavozimlar' then 'nom' else 'id' end) into bor using i;
+  if not bor then raise exception E'Yozuv topilmadi \u2014 sahifani yangilang'; end if;
+  ism := case t when 'reja' then public.reja_nomi(n) when 'oqituvchilar' then (select fio from public.oqituvchilar where id = n) when 'fakultetlar' then (select nom from public.fakultetlar where id = n)
+    when 'kafedralar' then (select nom from public.kafedralar where id = n) when 'yonalishlar' then (select shifr || ' ' || nom from public.yonalishlar where id = n) when 'fanlar' then (select nom from public.fanlar where id = n)
+    when 'guruhlar' then (select nom from public.guruhlar where id = n) when 'xonalar' then (select nom from public.xonalar where id = n) else i end;
+  select coalesce(max(id), 0) into bosh from public.amallar;
+  begin
+    if t = 'reja' then perform public.ochir_reja(array[n]);
+    elsif t = 'oqituvchilar' then perform public.ochir_oq(n);
+    elsif t = 'guruhlar' then perform public.ochir_guruh(array[n]);
+    elsif t = 'fanlar' then
+      perform public.ochir_reja(array(select id from public.reja where fan_id = n)); delete from public.fanlar where id = n;
+    elsif t = 'fakultetlar' then
+      update public.kafedralar set fakultet_id = null where fakultet_id = n; update public.yonalishlar set fakultet_id = null where fakultet_id = n; delete from public.fakultetlar where id = n;
+    elsif t = 'lavozimlar' then
+      update public.oqituvchilar set lavozim = null where lavozim = i; delete from public.lavozimlar where nom = i;
+    elsif t = 'kontingent' then
+      perform public.ochir_yil(array(select yil_id from public.kontingent where id = n)); delete from public.kontingent where id = n;
+    elsif t = 'xonalar' then
+      perform public.ochir_yil(array(select distinct yil_id from public.dars where xona_id = n)); delete from public.dars where xona_id = n; delete from public.xonalar where id = n;
+    elsif t = 'vaqtlar' then
+      perform public.ochir_yil(array(select distinct yil_id from public.dars where vaqt_id = n)); delete from public.dars where vaqt_id = n; delete from public.vaqtlar where id = n;
+    elsif t = 'kafedralar' then
+      perform public.ochir_yil(array(select distinct yil_id from public.reja where kafedra_id = n));
+      for x in select id from public.oqituvchilar where kafedra_id = n loop perform public.ochir_oq(x.id); end loop;
+      delete from public.kafedra_holat where kafedra_id = n; delete from public.topshiriqlar where kafedra_id = n;
+      delete from public.dasturlar d using public.reja r where r.id = d.reja_id and r.kafedra_id = n;
+      update public.reja set kafedra_id = null where kafedra_id = n;                    -- fanlar rejada qoladi, kafedrasiz bo'ladi
+      update public.fanlar set kafedra_id = null where kafedra_id = n; update public.xonalar set kafedra_id = null where kafedra_id = n;
+      delete from public.kafedralar where id = n;
+    elsif t = 'yonalishlar' then
+      perform public.ochir_yil(array(select yil_id from public.tahsil where yonalish_id = n union select yil_id from public.guruhlar where yonalish_id = n union select yil_id from public.kontingent where yonalish_id = n));
+      perform public.ochir_reja(array(select id from public.reja where yonalish_id = n));
+      tl := array(select distinct talaba_id from public.tahsil where yonalish_id = n);
+      delete from public.tahsil where yonalish_id = n;
+      delete from public.talabalar b where b.id = any(tl) and not exists (select 1 from public.tahsil h where h.talaba_id = b.id);
+      perform public.ochir_guruh(array(select id from public.guruhlar where yonalish_id = n));
+      delete from public.kontingent where yonalish_id = n; delete from public.yonalishlar where id = n;
+    end if;
+    select coalesce(jsonb_agg(jsonb_build_object('j', jadval, 'a', amal, 'n', c, 'y', yozilgan)), '[]'::jsonb) into j from
+      (select jadval, amal, count(distinct coalesce(eski, yangi) ->> 'id') c, count(*) filter (where jadval = 'dasturlar' and amal = 'D' and eski -> 'data' <> '{}'::jsonb) yozilgan from public.amallar where id > bosh and kim = auth.uid() group by 1, 2) z;
+    if sinov then raise exception 'sinov' using errcode = 'P0777'; end if;
+  exception when sqlstate 'P0777' then null;
+  end;
+  if not sinov then perform public.yoz(E'O\u2018chirildi', t || ': ' || coalesce(ism, i)); end if;
+  return j;
+end $$;
+
+-- Foydalanuvchini tizimdan butunlay olib tashlash (emaili va paroli o'chadi)
+create or replace function public.foydalanuvchi_ochir(kimga uuid, qaytmasin boolean default true) returns void language plpgsql security definer set search_path = '' as $$
+declare p public.profillar;
+begin
+  if not public.bolim() then raise exception E'Ruxsat yo\u2018q'; end if;
+  if kimga = auth.uid() then raise exception E'O\u2018zingizni o\u2018chira olmaysiz'; end if;
+  select * into p from public.profillar where id = kimga for update;
+  if not found then raise exception E'Foydalanuvchi topilmadi \u2014 sahifani yangilang'; end if;
+  if p.rol in ('admin','oquv_bolimi') and public.rolim() <> 'admin' then raise exception E'O\u2018quv bo\u2018limi xodimini faqat administrator o\u2018chiradi'; end if;
+  if qaytmasin then
+    delete from public.kodlar where oqituvchi_id = p.oqituvchi_id;
+    update public.oqituvchilar set email = null where id = p.oqituvchi_id or lower(email) = lower(p.email);
+  end if;
+  delete from public.amallar where kim = kimga;
+  delete from auth.users where id = kimga;                                              -- profil ham birga o'chadi
+  perform public.yoz(E'Foydalanuvchi olib tashlandi', coalesce(p.fio || ', ', '') || coalesce(p.email, ''));
+end $$;
+do $$ declare f text; begin
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in
+    ('ochir_yil','ochir_reja','ochir_oq','ochir_guruh','ochir','foydalanuvchi_ochir','amal_guruh') loop
+    execute 'revoke all on function ' || f || ' from public, anon, authenticated';
+  end loop;
+end $$;
+grant execute on function public.ochir(text,text,boolean), public.foydalanuvchi_ochir(uuid,boolean) to authenticated;
 notify pgrst, 'reload schema';
