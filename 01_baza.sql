@@ -1336,4 +1336,53 @@ do $$ declare f text; begin
   end loop;
 end $$;
 grant execute on function public.ochir(text,text,boolean), public.foydalanuvchi_ochir(uuid,boolean) to authenticated;
+-- ============================================================
+--  10. BERILGAN FANNI BOSHQA O'QITUVCHIGA O'TKAZISH YOKI OLIB TASHLASH
+-- ============================================================
+-- ga bo'sh: soatlar taqsimlanmagan holga qaytadi. dastur: 'qol' - tuzuvchisida qoladi, 'ber' - yangi o'qituvchiga o'tadi, 'ochir' - o'chiriladi
+create or replace function public.fan_almashtir(rid bigint, dan bigint, ga bigint default null, turi text default null, dastur text default 'qol') returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r public.reja; t record; d public.dasturlar; o public.oqituvchilar; x record; bol boolean := public.bolim(); n int := 0; s numeric := 0; dk int := 0; doc int := 0;
+begin
+  select * into r from public.reja where id = rid for update;
+  if not found then raise exception E'Fan topilmadi \u2014 sahifani yangilang'; end if;
+  if not (bol or coalesce(public.mudirlik() = r.kafedra_id, false)) then raise exception E'Ruxsat yo\u2018q'; end if;
+  if public.kaf_qulf(r.yil_id, r.kafedra_id) then raise exception E'Kafedra yuklamasi tasdiqlashga yuborilgan yoki tasdiqlangan \u2014 avval uni qaytarib oling yoki o\u2018quv bo\u2018limidan qaytarishni so\u2018rang'; end if;
+  if ga is not null then
+    if ga = dan then raise exception E'Boshqa o\u2018qituvchini tanlang'; end if;
+    select * into o from public.oqituvchilar where id = ga;
+    if not found or o.kafedra_id is distinct from r.kafedra_id or not o.faol then raise exception E'O\u2018qituvchi bu kafedrada ishlamaydi'; end if;
+  end if;
+  select * into d from public.dasturlar where reja_id = rid for update;
+  for t in select * from public.taqsimot where reja_id = rid and oqituvchi_id = dan and (turi is null or tur = turi) order by id for update loop
+    n := n + 1; s := s + t.soat;
+    if ga is null then delete from public.taqsimot where id = t.id;
+    elsif exists (select 1 from public.taqsimot where reja_id = rid and oqituvchi_id = ga and tur = t.tur) then
+      delete from public.taqsimot where id = t.id; update public.taqsimot set soat = soat + t.soat where reja_id = rid and oqituvchi_id = ga and tur = t.tur;
+    else update public.taqsimot set oqituvchi_id = ga where id = t.id; end if;
+  end loop;
+  if n = 0 then raise exception E'Bu soat allaqachon olib tashlangan \u2014 sahifani yangilang'; end if;
+  -- jadvaldagi darslari: yangi o'qituvchi shu vaqtda bo'sh bo'lsa unga o'tadi, aks holda jadvaldan olinadi
+  for x in select id from public.dars where reja_id = rid and oqituvchi_id = dan and (turi is null or tur = turi) order by id loop
+    begin
+      if ga is null then raise exception 'x' using errcode = 'P0778'; end if;
+      update public.dars set oqituvchi_id = ga where id = x.id; dk := dk + 1;
+    exception when raise_exception or sqlstate 'P0778' then delete from public.dars where id = x.id; doc := doc + 1;
+    end;
+  end loop;
+  if d.id is not null and d.tuzuvchi_id = dan and dastur <> 'qol' then
+    if d.holat in ('kafedra_tasdiq','tasdiqlangan') and not bol then raise exception E'Tasdiqlangan fan dasturini faqat o\u2018quv bo\u2018limi o\u2018zgartiradi'; end if;
+    if dastur = 'ochir' then delete from public.dasturlar where id = d.id;
+    elsif dastur = 'ber' and ga is not null then
+      if d.holat in ('kafedra_tasdiq','tasdiqlangan') then raise exception E'Dastur tasdiqlangan \u2014 tuzuvchisi almashmaydi'; end if;
+      update public.dasturlar set tuzuvchi_id = ga, holat = case when data = '{}'::jsonb then 'biriktirilgan' else 'tayyorlanmoqda' end, topshirilgan = null, izoh = null where id = d.id;
+    end if;
+  end if;
+  return jsonb_build_object('soat', s, 'dars_otdi', dk, 'dars_ochdi', doc);
+end $$;
+do $$ declare f text; begin
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'fan_almashtir' loop
+    execute 'revoke all on function ' || f || ' from public, anon, authenticated';
+  end loop;
+end $$;
+grant execute on function public.fan_almashtir(bigint,bigint,bigint,text,text) to authenticated;
 notify pgrst, 'reload schema';

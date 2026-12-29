@@ -13,7 +13,7 @@ const XIL = { fan: 'Fan', amaliyot: 'Malakaviy amaliyot', bitiruv: 'Bitiruv ishi
 const ISH = { malaka: 'Malaka oshirish', ochiq_dars: 'Ochiq dars', boshqa: 'Boshqa ish' };
 const XTUR = { maruza: 'Ma’ruza zali', amaliy: 'Amaliy auditoriya', lab: 'Laboratoriya' };
 const SHAKL = ['kunduzgi', 'kechki', 'sirtqi', 'maxsus sirtqi', 'masofaviy', 'qo‘shma', 'magistratura'];
-const ROL = { talaba: 'Talaba', oqituvchi: 'O‘qituvchi', mudir: 'Kafedra mudiri', oquv_bolimi: 'O‘quv bo‘limi', admin: 'Administrator' };
+const ROL = { talaba: 'Talaba', oqituvchi: 'Professor-o‘qituvchi', mudir: 'Kafedra mudiri', oquv_bolimi: 'O‘quv bo‘limi', admin: 'Administrator' };
 
 let sb = null;
 // S — ochiq holat: men, ma’lumotnomalar, tanlangan yil ma’lumotlari
@@ -175,7 +175,7 @@ async function chiz() {
   const y = top_('yillar', S.yil), n = ++chizN;
   const ichi = await SAHIFA[nom](...arg); if (n !== chizN) return;
   const tep = document.querySelector('.yon')?.scrollLeft || 0;
-  $('app').innerHTML = `<div class="qobiq"><nav class="yon" aria-label="Bo‘limlar"><b class="log">O‘quv bo‘limi tizimi</b>
+  $('app').innerHTML = `<div class="qobiq"><nav class="yon" aria-label="Bo‘limlar"><b class="log"><img src="img/logo.png" alt="" width="52" height="52"><span>O‘quv bo‘limi tizimi</span></b>
     ${m.map(([h, t, k]) => `<a href="#/${h}" class="${h.split('/')[0] === (nom === 'dastur' ? 'dasturlar' : nom === 'yuklamam' && arg[0] ? 'balans' : nom === 'yonalish' ? 'malumot' : nom) ? 'on' : ''}">${esc(t)}${k ? `<i>${k}</i>` : ''}</a>`).join('')}
     <div class="kim"><b>${esc(mening().fio || S.men.fio || S.men.email)}</b><span>${ROL[S.men.rol]}</span> <button data-do="chiq">Chiqish</button></div></nav>
     <main><div class="tepa"><div id="bekor" class="bekor"></div><button class="qong" id="qong" data-do="qong" aria-label="Bildirishnomalar"><span aria-hidden="true">🔔</span></button><div class="pro"><b>${esc(mening().fio || S.men.fio || S.men.email)}</b><small>${ROL[S.men.rol]}</small></div></div>${y.yopiq ? '<p class="ogoh">Bu o‘quv yili yopilgan: ma’lumotlar faqat o‘qiladi.</p>' : ''}${ichi}</main></div>`;
@@ -210,10 +210,11 @@ let SAQLOV = null;                                 // dastur muharriri: sahifada
 
 // ---- kirish ----
 let kRejim = 'kir', kKim = 'talaba'; try { kKim = localStorage.getItem('kKim') || 'talaba'; } catch { }
-const KIM = { oquv_bolimi: 'O‘quv bo‘limi', mudir: 'Kafedra mudiri', oqituvchi: 'O‘qituvchi', talaba: 'Talaba' };
+const KIM = { oquv_bolimi: 'O‘quv bo‘limi', mudir: 'Kafedra mudiri', oqituvchi: 'Professor-o‘qituvchi', talaba: 'Talaba' };
+const BOSHI = `<div class="unv"><img src="img/logo.png" alt="Universitet logotipi" width="132" height="132"><b>Samarqand davlat veterinariya meditsinasi, chorvachilik va biotexnologiyalar universiteti</b><span>O‘quv yuklamalarini boshqarish tizimi</span></div>`;
 function kirishOyna() {
   const K = kRejim, t = { kir: 'kirish', yoz: 'ro‘yxatdan o‘tish', unut: 'parolni tiklash', yangi: 'yangi parol' }[K], kod = K === 'yoz' && kKim !== 'talaba';
-  $('app').innerHTML = `<div class="kirish"><form id="kForm"><div class="kimlar" role="group" aria-label="Kim sifatida kirasiz">${Object.entries(KIM).map(([k, n]) => `<button type="button" data-do="kKim" data-k="${k}" aria-pressed="${k === kKim}">${n}</button>`).join('')}</div><h1>${KIM[kKim]}: ${t}</h1>
+  $('app').innerHTML = `<div class="kirish"><form id="kForm">${BOSHI}<div class="kimlar" role="group" aria-label="Kim sifatida kirasiz">${Object.entries(KIM).map(([k, n]) => `<button type="button" data-do="kKim" data-k="${k}" aria-pressed="${k === kKim}">${n}</button>`).join('')}</div><h1>${KIM[kKim]}: ${t}</h1>
     ${K === 'yoz' ? '<label class="f">F.I.O.<input name="fio" required maxlength="120" autocomplete="name"></label>' : ''}
     ${K !== 'yangi' ? '<label class="f">Email (login)<input name="email" type="email" required autocomplete="email"></label>' : ''}
     ${K !== 'unut' ? `<label class="f">Parol<input name="parol" type="password" required minlength="8" autocomplete="${K === 'kir' ? 'current' : 'new'}-password"></label>` : ''}
@@ -229,7 +230,7 @@ function kirishOyna() {
   }); };
 }
 function xatKutish(email) {
-  kRejim = 'kir'; $('app').innerHTML = `<div class="kirish"><form><h1>Pochtangizni tekshiring</h1><p><b>${esc(email)}</b> manziliga xat yuborildi. Undagi havolani bossangiz, tizim o‘zi ochiladi.</p><p class="mut">Xat ko‘rinmasa, “Spam” papkasiga qarang. Avval ro‘yxatdan o‘tgan bo‘lsangiz, yangi xat kelmaydi: kirish oynasidan foydalaning.</p><button type="button" class="btn" data-do="xatQayta" data-e="${esc(email)}">Xatni qayta yuborish</button><button type="button" class="btn pri" data-do="kRejim" data-r="kir">Kirish oynasi</button></form></div>`;
+  kRejim = 'kir'; $('app').innerHTML = `<div class="kirish"><form>${BOSHI}<h1>Pochtangizni tekshiring</h1><p><b>${esc(email)}</b> manziliga xat yuborildi. Undagi havolani bossangiz, tizim o‘zi ochiladi.</p><p class="mut">Xat ko‘rinmasa, “Spam” papkasiga qarang. Avval ro‘yxatdan o‘tgan bo‘lsangiz, yangi xat kelmaydi: kirish oynasidan foydalaning.</p><button type="button" class="btn" data-do="xatQayta" data-e="${esc(email)}">Xatni qayta yuborish</button><button type="button" class="btn pri" data-do="kRejim" data-r="kir">Kirish oynasi</button></form></div>`;
 }
 DO.xatQayta = async d => { await q(sb.auth.resend({ type: 'signup', email: d.e, options: { emailRedirectTo: location.origin + location.pathname } })); xabar('Xat qayta yuborildi'); };
 // ro‘yxatdan o‘tishda yozilgan kod: email tasdiqlangach, birinchi kirishda ishlatiladi

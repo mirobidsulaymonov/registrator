@@ -76,3 +76,4 @@ Eski registrator manzilida ochilsin desangiz, `registrator` repozitoriysidagi es
 - **O‘chirish**: Ma’lumotnomalar yoki O‘quv rejada *Tahrirlash → O‘chirish*. Tizim avval nima birga o‘chishini ko‘rsatadi. Xato bo‘lsa, *↶ Bekor qilish* 2 kun ishlaydi. Yopilgan yillar himoyalangan.
 - **Foydalanuvchini olib tashlash**: *Foydalanuvchilar → O‘chirish*. Hisob butunlay o‘chadi va qaytarilmaydi, o‘qituvchining soatlari ro‘yxatda qoladi.
 - **Unvonlar**: dekanniki *Fakultetlar*da, mudirniki *Kafedralar*da. Dekan unvoni fan dasturi muqovasiga, mudirniki hisobot imzosiga chiqadi.
+- **Adashib berilgan fan**: *O‘qituvchilarga taqsimlash* yoki o‘qituvchi yuklamasi sahifasida *Almashtirish* yoki *Olib tashlash*. Yuklama tasdiqlashga yuborilgan bo‘lsa, avval qaytarib olinadi.
