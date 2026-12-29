@@ -10,6 +10,8 @@ const sanaT = t => t ? new Date(t).toLocaleString('ru-RU', { dateStyle: 'short',
 const TUR = { maruza: 'Ma’ruza', amaliy: 'Amaliy', seminar: 'Seminar', lab: 'Laboratoriya', kurs_ishi: 'Kurs ishi', nazorat: 'Nazorat', bitiruv: 'Bitiruv ishi', boshqa: 'Boshqa' };
 const TURLAR = Object.keys(TUR);
 const XIL = { fan: 'Fan', amaliyot: 'Malakaviy amaliyot', bitiruv: 'Bitiruv ishi' };
+const MAL = { bevosita: 'To‘g‘ridan-to‘g‘ri', muqobil: 'Muqobil', masofaviy: 'Masofaviy' };
+const ishN = i => ISH[i.tur] + (i.tur === 'malaka' ? ', ' + MAL[i.shakl || 'bevosita'].toLowerCase() : '');
 const ISH = { malaka: 'Malaka oshirish', ochiq_dars: 'Ochiq dars', boshqa: 'Boshqa ish' };
 const XTUR = { maruza: 'Ma’ruza zali', amaliy: 'Amaliy auditoriya', lab: 'Laboratoriya' };
 const SHAKL = ['kunduzgi', 'kechki', 'sirtqi', 'maxsus sirtqi', 'masofaviy', 'qo‘shma', 'magistratura'];
@@ -26,6 +28,7 @@ const top_ = (t, id) => ID[t]?.get(id) || {};
 function xabar(t, xato) { const e = $('toast'); e.textContent = t; e.className = xato ? 'r' : ''; e.hidden = false; clearTimeout(xabar.t); xabar.t = setTimeout(() => e.hidden = true, xato ? 8000 : 3500); }
 function xatoMatn(e) {
   const m = String(e?.message || e || '');
+  if (/ishlar_malaka/.test(m)) return 'Bu o‘qituvchiga shu yil uchun to‘g‘ridan-to‘g‘ri malaka oshirish allaqachon kiritilgan';
   if (/oqituvchilar_email/.test(m)) return 'Bu email boshqa o‘qituvchida yozilgan';
   if (/not authorized/i.test(m)) return 'Xat yuborilmadi: Supabase’da o‘z pochtangiz (SMTP) hali ulanmagan';
   if (/error sending|rate limit/i.test(m)) return 'Xat yuborilmadi: pochta sozlamasi noto‘g‘ri yoki soatlik chegara tugagan. Birozdan keyin urinib ko‘ring';

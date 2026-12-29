@@ -77,3 +77,7 @@ Eski registrator manzilida ochilsin desangiz, `registrator` repozitoriysidagi es
 - **Foydalanuvchini olib tashlash**: *Foydalanuvchilar → O‘chirish*. Hisob butunlay o‘chadi va qaytarilmaydi, o‘qituvchining soatlari ro‘yxatda qoladi.
 - **Unvonlar**: dekanniki *Fakultetlar*da, mudirniki *Kafedralar*da. Dekan unvoni fan dasturi muqovasiga, mudirniki hisobot imzosiga chiqadi.
 - **Adashib berilgan fan**: *O‘qituvchilarga taqsimlash* yoki o‘qituvchi yuklamasi sahifasida *Almashtirish* yoki *Olib tashlash*. Yuklama tasdiqlashga yuborilgan bo‘lsa, avval qaytarib olinadi.
+
+## 11. Nima yuklamaga kiradi
+- **Kiradi**: ma’ruza, amaliy, seminar, laboratoriya, kurs ishi, bitiruv ishi, ochiq dars, to‘g‘ridan-to‘g‘ri malaka oshirish (144 soat). Yakuniy nazorat ham kiradi: kerak bo‘lmasa, *Yillar va sozlamalar*da me’yoriga 0 yozib, yuklamani qayta hisoblang.
+- **Kirmaydi**: mustaqil ta’lim, muqobil va masofaviy malaka oshirish. Ular faqat qayd etiladi.
