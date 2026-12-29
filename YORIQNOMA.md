@@ -9,10 +9,13 @@ Bepul tarifda ko‘pi bilan 2 ta faol loyiha bo‘ladi: joy bo‘lmasa, keraksiz
 2. **SQL Editor** → `supabase/01_baza.sql` faylining hammasini qo‘ying → **Run**.
 3. Ixtiyoriy: 2026/2027 o‘quv jarayoni jadvali (205 qator) kerak bo‘lsa, `supabase/02_oquv_jarayoni_2026_2027.sql` ni ham ishga tushiring.
 
-## 2. Ro‘yxatdan o‘tish sozlamasi
-**Authentication → Sign In / Providers → Email**: email orqali ro‘yxatdan o‘tish yoqilgan bo‘lsin.
-- Supabase’ning o‘z pochta xizmati juda kam xat yuboradi. O‘qituvchilar ko‘p bo‘lgani uchun yo o‘z SMTP pochtangizni ulang, yo **Confirm email** ni o‘chiring. O‘chirilsa ham begona odam vakolat ololmaydi: vakolat faqat kirish kodi yoki o‘quv bo‘limi orqali beriladi.
-- **URL Configuration → Site URL** ga saytingiz manzilini yozing (parolni tiklash havolasi uchun).
+## 2. Email orqali ro‘yxatdan o‘tish
+O‘qituvchi va mudir kodsiz, emaili orqali ulanadi. Shu tartibda sozlang:
+1. Tizim uchun yangi Gmail oching, 2 bosqichli himoyani yoqing va https://myaccount.google.com/apppasswords da **ilova paroli** yarating (16 belgi).
+2. Supabase: **Authentication → Emails → SMTP Settings → Enable custom SMTP**. Host `smtp.gmail.com`, Port `465`, Username va Sender email — o‘sha Gmail, Password — ilova paroli (probelsiz).
+3. **Authentication → Rate Limits**: soatlik xat sonini oshiring.
+4. **Authentication → URL Configuration → Site URL**: sayt manzili (oxiridagi `/` bilan).
+5. Eng oxirida **Sign In / Providers → Confirm email** ni yoqing va yoqiq qoldiring. U o‘chiq bo‘lsa, hech kim emaili bo‘yicha ulanmaydi (faqat kod bilan).
 
 ## 3. config.js
 **Project Settings → API Keys** dan ikki qiymatni yozing:
@@ -37,15 +40,17 @@ Eski registrator manzilida ochilsin desangiz, `registrator` repozitoriysidagi es
 2. *Ma’lumotnomalar*: fakultet va dekanlar, kafedralar, yo‘nalishlar, o‘qituvchilar, **kontingent** (yo‘nalish va kursdagi talaba soni), lavozim normalari, **auditoriyalar**, **dars vaqtlari** (kechki ta’lim 2-smena).
 3. *O‘quv reja*: fayldan yuklang. Kurs ishi bor fanlarda “Kurs ishi” ustuniga “bor” deb yozing.
 4. *O‘quv reja → Talaba sonidan hisoblash*: guruh, kichik guruh, oqim va soatlar chiqadi. Bitta fanda qo‘lda tuzatish uchun “Tahrirlash”.
-5. *Kafedralarga taqsimlash*, keyin *Foydalanuvchilar → Kirish kodlari*.
+5. *Kafedralarga taqsimlash*. O‘qituvchilar ro‘yxatida email va “Tizimdagi roli” yozilgan bo‘lsin, keyin *Foydalanuvchilar → O‘qituvchilarni taklif qilish*.
 6. Kafedralar soatlarni o‘qituvchilarga bergach: *Dars jadvali → Avtomatik tuzish*. Darsni bosib ko‘chirish va qulflash mumkin. Tayyor bo‘lgach *E’lon qilish*.
 7. Haftada bir marta *Yillar va sozlamalar → Zaxira nusxani olish*.
 
-**Kafedra mudiri**: soatlarni o‘qituvchilarga beradi, malaka va ochiq darsni kiritadi, dasturga tuzuvchi tayinlaydi, tayyor dasturni tasdiqlaydi yoki qaytaradi.
+**Kafedra mudiri**: *Fan tanlash* bo‘limida umumiy bazadan o‘z fanlarini oladi (olingan fanni boshqa kafedra ololmaydi), soatlarni o‘qituvchilarga beradi, malaka va ochiq darsni kiritadi, dasturga tuzuvchi tayinlaydi, tayyor dasturni tasdiqlaydi yoki qaytaradi.
 
-**O‘qituvchi**: kirish oynasida “O‘qituvchi”ni tanlab, kodi bilan ro‘yxatdan o‘tadi. Yuklamasini va jadvalini ko‘radi, fan dasturini yozadi.
+**O‘qituvchi**: kirish oynasida “O‘qituvchi”ni tanlab, ro‘yxatdagi emaili bilan ro‘yxatdan o‘tadi va xatdagi havolani bosadi. Yuklamasini va jadvalini ko‘radi, fan dasturini yozadi.
 
 **Talaba**: kodsiz ro‘yxatdan o‘tadi, guruhini tanlaydi. O‘z fanlari, soatlari, dars jadvali va tasdiqlangan dasturlarni ko‘radi.
+
+**Xatoni bekor qilish**: sahifa tepasidagi *↶ Bekor qilish* tugmasi (Ctrl+Z) oxirgi amalingizni qaytaradi, qayta bossangiz, undan oldingisini. Amallar 2 kun saqlanadi. Yozuvni shu orada boshqa odam o‘zgartirgan bo‘lsa, bekor qilinmaydi. Fan dasturi muharririda *Orqaga* va *Oldinga* tugmalari bor.
 
 ## 7. Hisoblash qoidalari
 - Guruhlar soni = talaba soni ÷ 25, yuqoriga yaxlitlanadi, talabalar teng bo‘linadi: 35 → 18 + 17.
@@ -58,3 +63,11 @@ Eski registrator manzilida ochilsin desangiz, `registrator` repozitoriysidagi es
 - Bitta juftlik 2 soat. 15 haftada 30 soat haftada 1 marta, 15 soat ikki haftada 1 marta (toq yoki juft hafta), 60 soat haftada 2 marta.
 - O‘qituvchi, guruh va auditoriya bir vaqtda ikki joyda bo‘lmaydi, buni baza ham tekshiradi. Xona sig‘imi va turi hisobga olinadi. Ikki kichik guruh bir vaqtda turli xonada o‘qishi mumkin.
 - Sirtqi va masofaviy ta’lim sessiya bilan o‘qigani uchun haftalik jadvalga kirmaydi.
+
+## 9. Talabalar, tasdiqlash va hisobotlar
+- **Talabalar ro‘yxati** (faqat o‘quv bo‘limi ko‘radi): Excel ustunlari F.I.Sh., Talaba ID, Yo‘nalish (shifri bilan), Ta’lim shakli, Kurs, Guruh. *Guruhsizlarni guruhlarga taqsimlash* 25 tadan bo‘ladi, qo‘lda ko‘proq o‘tkazish mumkin. Guruh va kontingent soni o‘zi yangilanadi, keyin *Yuklamani hisoblash*ni bosing.
+- **Yangi o‘quv yili**: yilni qo‘shing → *Talabalar → Keyingi yilga o‘tkazish* → *Yillar va sozlamalar → Rejani boshqa yilga nusxalash*. 5 yillik yo‘nalishlarda “O‘qish muddati”ga 5 yozing.
+- **Kafedra yuklamasini tasdiqlash**: mudir hamma soatni taqsimlab, *Tasdiqlashga yuborish*ni bosadi → o‘quv bo‘limi tasdiqlaydi yoki qaytaradi → o‘qituvchi *Tanishdim*ni bosadi. Yuborilgan taqsimot qulflanadi.
+- **Yuklama balansi**: norma = lavozim normasi × stavka. *Qolgan soatlarni avtomatik taqsimlash* taklif beradi, saqlashdan oldin tekshiring.
+- **Topshiriqlar**: o‘quv bo‘limi → mudir yoki o‘qituvchi, mudir → o‘z o‘qituvchisi. Hujjat havola (masalan, Google Drive) orqali biriktiriladi.
+- **Hisobotlar**: chop etish, PDF, Word, Excel.

@@ -58,7 +58,7 @@ SAHIFA.dastur = async id => {
     const d = await q(sb.from('dasturlar').select('*').eq('id', id).maybeSingle()); if (!d) { E = null; return '<p class="bosh">Dastur topilmadi yoki uni ko‘rishga ruxsat yo‘q. <a href="#/dasturlar">Dasturlar ro‘yxati</a></p>'; }
     const C = d.muqova || await q(sb.rpc('reja_muqova', { rid: d.reja_id })), yoz = d.tuzuvchi_id === S.men.oqituvchi_id && TAHRIR.includes(d.holat);
     const yangi = !Object.keys(d.data).length, D = yangi && yoz ? boshMazmun(C) : d.data; for (const k in ROY) if (!Array.isArray(D[k])) D[k] = [];
-    E = { d, D, C, yoz, yangi, iflos: false, r: await q(sb.from('reja').select('*').eq('id', d.reja_id).single()) };
+    E = { d, D, C, yoz, yangi, iflos: false, tar: [], kel: [], oxir: JSON.stringify(D), r: await q(sb.from('reja').select('*').eq('id', d.reja_id).single()) };
     SAQLOV = async () => { await dasSaqla(); if (!location.hash.startsWith('#/dastur/' + id)) { E = null; SAQLOV = null; await yilMalumot(); } };
   }
   const { d, C, D, yoz } = E, men = S.men, mud = men.rol === 'mudir' && E.r.kafedra_id === mening().kafedra_id, bol = bolimmi(), R = rejaS(C), z = ZANJIR.findIndex(x => x[0] === (d.holat === 'qaytarildi' ? 'tayyorlanmoqda' : d.holat));
@@ -82,18 +82,24 @@ SAHIFA.dastur = async id => {
     <section class="b"><h2>Muallif va bayonlar</h2><div class="g">${sana('kafSana', 'Kafedra yig‘ilishi sanasi')}${F('kafRaqam', 'Kafedra bayoni raqami')}${sana('fakSana', 'Fakultet kengashi sanasi')}${F('fakRaqam', 'Fakultet bayoni raqami')}${F('til', 'Ta’lim tili')}${F('haftalik', 'Haftadagi dars soatlari')}</div>${B('tuzuvchilar')}${B('taqrizchilar')}</section>
     <section class="b">${B('tex')}<h2>Kredit olish talablari</h2><div class="g">${F('kredTalab', 'Matn', 1, 't')}</div></section>
     <section class="b">${B('b5')}${B('b4')}${B('b3')}${B('b2')}</section></fieldset></div>
-  <aside><div><h3 style="margin-top:0">Soatlar reja bo‘yicha</h3><div class="so" id="soat"></div></div><div><h3>Tekshiruv</h3><ul class="tek" id="tek"></ul></div><small id="saqH">${yoz ? 'O‘zgarishlar avtomatik saqlanadi' : ''}</small></aside></div>`;
+  <aside>${yoz ? '<div class="fil" style="margin:0"><button class="btn sm" data-do="orqaga" id="bOrq" title="Ctrl+Z" aria-label="Oxirgi o‘zgarishni bekor qilish">↶ Orqaga</button><button class="btn sm" data-do="oldinga" id="bOld" title="Ctrl+Y" aria-label="Bekor qilinganini qaytarish">↷ Oldinga</button></div>' : ''}<div><h3 style="margin-top:0">Soatlar reja bo‘yicha</h3><div class="so" id="soat"></div></div><div><h3>Tekshiruv</h3><ul class="tek" id="tek"></ul></div><small id="saqH">${yoz ? 'O‘zgarishlar avtomatik saqlanadi' : ''}</small></aside></div>`;
 };
 SAHIFA.dastur.keyin = () => {
-  if (!E) return; Object.keys(ROY).forEach(royChiz); hisob(); const f = $('forma'); if (!E.yoz) return;
+  if (!E) return; Object.keys(ROY).forEach(royChiz); hisob(); if (E.yoz) tarTugma(); const f = $('forma'); if (!E.yoz) return;
   if (E.yangi) { E.iflos = true; E.yangi = false; saqKech(); }
   f.oninput = ev => { const e = ev.target, D = E.D; if (e.dataset.f) D[e.dataset.f] = e.value; else if (e.dataset.l) { const a = D[e.dataset.l], i = +e.dataset.i, p = e.dataset.p; if (!p) a[i] = e.value; else a[i][p] = e.type === 'checkbox' ? e.checked : p === 'h' ? (e.value === '' ? '' : +e.value) : e.value; } else return; ozgardi(); };
   f.onclick = ev => { const b = ev.target.closest('[data-x]'); if (!b) return; const { x, l, i } = b.dataset, a = E.D[l], n = +i;
     if (x === 'add') { a.push(bosh(ROY[l][0])); royChiz(l); document.querySelector(`[data-list="${l}"] .li:last-of-type`)?.querySelector('input,textarea')?.focus(); }
     if (x === 'kop') return kopQator(l); if (x === 'del') a.splice(n, 1); if (x === 'up' && n) [a[n - 1], a[n]] = [a[n], a[n - 1]];
-    if (x !== 'add') royChiz(l); if (l === 'tnK') royChiz('tnN'); ozgardi(); };
+    if (x !== 'add') royChiz(l); if (l === 'tnK') royChiz('tnN'); ozgardi(true); };
 };
-const ozgardi = () => { E.iflos = true; hisob(); saqKech(); };
+const ozgardi = tez => { E.iflos = true; hisob(); saqKech(); clearTimeout(eslT); tez === true ? eslab() : eslT = setTimeout(eslab, 700); };
+// muharrir tarixi: orqaga / oldinga
+let eslT; function eslab() { clearTimeout(eslT); if (!E?.yoz) return; const j = JSON.stringify(E.D); if (j !== E.oxir) { E.tar.push(E.oxir); if (E.tar.length > 100) E.tar.shift(); E.kel = []; E.oxir = j; } tarTugma(); }
+const tarTugma = () => { if ($('bOrq')) { $('bOrq').disabled = !E.tar.length && JSON.stringify(E.D) === E.oxir; $('bOld').disabled = !E.kel.length; } };
+async function tarix(dan, ga) { eslab(); if (!E?.[dan].length) return xabar(dan === 'tar' ? 'Bekor qilinadigan o‘zgarish yo‘q' : 'Qaytariladigan o‘zgarish yo‘q'); E[ga].push(E.oxir); E.oxir = E[dan].pop(); E.D = JSON.parse(E.oxir); E.iflos = true; const y = scrollY; await chiz(); scrollTo(0, y); hisob(); saqKech(); }
+DO.orqaga = () => tarix('tar', 'kel'); DO.oldinga = () => tarix('kel', 'tar');
+addEventListener('keydown', e => { if (!E?.yoz || !$('forma') || !$('dlg').hidden || !(e.ctrlKey || e.metaKey)) return; const z = e.code === 'KeyZ' && !e.shiftKey, y = e.code === 'KeyY' || (e.code === 'KeyZ' && e.shiftKey); if (z || y) { e.preventDefault(); band(z ? DO.orqaga : DO.oldinga); } });
 let saqT; const saqKech = () => { clearTimeout(saqT); if ($('saqH')) $('saqH').textContent = 'Saqlanmagan o‘zgarish bor…'; saqT = setTimeout(() => band(dasSaqla), 1200); };
 let saqZ = Promise.resolve();                      // saqlashlar navbat bilan
 function dasSaqla() {
@@ -131,7 +137,7 @@ function hisob() {
 function kopQator(k) {
   const tur = ROY[k][0]; let el = [];
   oyna(`<h2>${esc(ROY[k][1])}: ro‘yxatni qo‘yish</h2><p>Word yoki Excel’dan nusxa oling va shu yerga qo‘ying. Har qator bitta element bo‘ladi. Raqamlar o‘zi olib tashlanadi, soat oxirgi ustundan yoki “(2 soat)” yozuvidan olinadi.</p><textarea id="kT" rows="9" style="min-height:200px;field-sizing:fixed" aria-label="Matn"></textarea><label class="c"><input type="checkbox" name="alm" ${tola(E.D[k]).length ? '' : 'checked'}> Mavjud ro‘yxat o‘rniga qo‘yish</label><p id="kP" class="mut">Hali matn yo‘q</p>${oxir('Qo‘shish')}`, f => {
-    if (!el.length) throw new Error('Matn topilmadi'); E.D[k] = f.alm ? el : tola(E.D[k]).concat(el); royChiz(k); if (k === 'tnK') royChiz('tnN'); ozgardi(); }, true);
+    if (!el.length) throw new Error('Matn topilmadi'); E.D[k] = f.alm ? el : tola(E.D[k]).concat(el); royChiz(k); if (k === 'tnK') royChiz('tnN'); ozgardi(true); }, true);
   const t = $('kT'), u = () => { el = IMP.fromText(tur, t.value); $('kP').textContent = el.length ? `${el.length} ta topildi${el[0]?.h !== undefined ? `, jami ${fmt(soatY(el))} soat` : ''}. Birinchisi: ${typeof el[0] === 'string' ? el[0] : el[0].t}` : 'Hali matn yo‘q'; }; t.oninput = u;
   t.onpaste = e => { const h = e.clipboardData?.getData('text/html'); if (!h || !/<t[dr][\s>]/i.test(h)) return; const x = IMP.htmlToText(h, tur); if (!x) return; e.preventDefault(); t.setRangeText(x, t.selectionStart, t.selectionEnd, 'end'); u(); };
 }
@@ -142,12 +148,13 @@ function yoy(a, jami, bolak) {
   b.forEach((v, i) => o[i] = v * bolak); const r = jami - n * bolak; if (r) o[Math.max(0, o.findIndex(v => v > 0))] += r; return o;
 }
 function mazmunQoy(src, nom, bayon) {
+  eslab();
   const D = JSON.parse(JSON.stringify(src)), R = rejaS(E.C), joriy = E.D, kochgan = [];
   for (const k in ROY) if (Array.isArray(D[k]) && tola(D[k]).length) joriy[k] = tola(D[k]);
   for (const k of ['maqsad', 'vazifa', 'kredTalab', 'til', 'haftalik', ...(bayon ? ['kafSana', 'kafRaqam', 'fakSana', 'fakRaqam'] : [])]) if (String(D[k] ?? '').trim()) joriy[k] = String(D[k]);
   let mos = 0; for (const k of ['M', 'A', 'L']) { const a = tola(joriy[k]); if (soatY(a) === R[k]) continue; mos++; const h = yoy(a, R[k], 2); joriy[k] = a.map((x, i) => ({ ...x, h: h[i] })).filter(x => x.h > 0 || (kochgan.push({ t: 'Mustaqil o‘rganish: ' + x.t, h: 2, g: false }), false)); }
   const mt = tola(joriy.MT).concat(kochgan); if (soatY(mt) !== R.MT || kochgan.length) { const h = yoy(mt, R.MT, 1); joriy.MT = mt.map((x, i) => ({ ...x, h: h[i] })); mos++; }
-  E.iflos = true; return dasSaqla().then(() => chiz()).then(() => xabar(`${nom} olindi${mos ? '. Soatlar rejaga moslandi, tekshirib chiqing' : ''}${kochgan.length ? `; ${kochgan.length} ta mavzu mustaqil ta’limga o‘tdi` : ''}`));
+  E.iflos = true; eslab(); return dasSaqla().then(() => chiz()).then(() => xabar(`${nom} olindi${mos ? '. Soatlar rejaga moslandi, tekshirib chiqing' : ''}${kochgan.length ? `; ${kochgan.length} ta mavzu mustaqil ta’limga o‘tdi` : ''}`));
 }
 DO.nusxa = async () => {
   await dasSaqla(); const a = await q(sb.from('dasturlar').select('id,reja(semestr,shakl,fanlar(nom),yonalishlar(shifr,nom),yillar(nom))').neq('id', E.d.id).neq('data', '{}').limit(1000));
@@ -159,12 +166,12 @@ DO.wordOl = async () => {
   const f = await faylOl('.docx'); if (!f) return; if (!/\.docx$/i.test(f.name)) throw new Error('Eski .doc faylni Word’da .docx qilib saqlang'); const { d, rep } = IMP.parse(await IMP.docxRows(await f.arrayBuffer(), JSZip));
   oyna(`<h2>Word’dan olish</h2><p>${esc(f.name)} faylidan topildi:</p><ul style="columns:2;margin:0">${rep.filter(x => x[1]).map(([n, c]) => `<li>${esc(n)}: ${c}`).join('')}</ul>${rep.some(x => !x[1]) ? `<p class="mut">Topilmadi: ${esc(rep.filter(x => !x[1]).map(x => x[0]).join(', '))}</p>` : ''}${d.fan && hk(d.fan) !== hk(E.C.fan) ? `<p class="ogoh">Fayldagi fan nomi: “${esc(d.fan)}”. Bu dastur esa “${esc(E.C.fan)}” uchun.</p>` : ''}<p>Topilgan bo‘limlar hozirgilarining o‘rniga qo‘yiladi, soatlar rejaga moslanadi. Muqova registratordan olinaveradi.</p>${oxir('Qo‘yish')}`, () => mazmunQoy(d, 'Word faylidan'));
 };
-DO.word = async () => {
-  const { D, C, d } = E, y = String(C.oquvYili || '').split('/'), rasmiy = d.holat === 'tasdiqlangan' && d.chop, T = k => tola(D[k]);
-  const X = { ...D, ...Object.fromEntries(Object.entries(C).map(([k, v]) => [k, v ?? ''])), kafedra: qisqa(C.kafedra), fakultet: qisqa(C.fakultet), oquvYili: y.join('-'), yil: y[0], kursIshi: C.kursIshi || (T('KI').length ? 'bor' : '-'), aTur: son(C.seminar) && !son(C.amaliy) ? 'Seminar' : 'Amaliy', loyiha: !rasmiy, tasdiqSana: '' };
-  const b = await DX.build(X, JSZip).generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-  saqla(`${rasmiy ? '' : 'LOYIHA_'}${String(C.fan).replace(/[^\p{L}\p{N}]+/gu, '_')}_${C.yonKod}_${C.semestr}-semestr.docx`, b); xabar(rasmiy ? 'Word fayli tayyor' : 'Loyiha yuklandi. “LOYIHA” yozuvi tasdiqlangandan keyin yo‘qoladi');
-};
+const dasNom = C => `${String(C.fan).replace(/[^\p{L}\p{N}]+/gu, '_')}_${C.yonKod}_${C.semestr}-semestr`;
+function dasWord(D, C, rasmiy) {
+  const y = String(C.oquvYili || '').split('/'), X = { ...D, ...Object.fromEntries(Object.entries(C).map(([k, v]) => [k, v ?? ''])), kafedra: qisqa(C.kafedra), fakultet: qisqa(C.fakultet), oquvYili: y.join('-'), yil: y[0], kursIshi: C.kursIshi || (tola(D.KI).length ? 'bor' : '-'), aTur: son(C.seminar) && !son(C.amaliy) ? 'Seminar' : 'Amaliy', loyiha: !rasmiy, tasdiqSana: '' };
+  for (const k in ROY) if (!Array.isArray(X[k])) X[k] = []; return DX.build(X, JSZip).generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+DO.word = async () => { const { D, C, d } = E, r = d.holat === 'tasdiqlangan' && d.chop; saqla(`${r ? '' : 'LOYIHA_'}${dasNom(C)}.docx`, await dasWord(D, C, r)); xabar(r ? 'Word fayli tayyor' : 'Loyiha yuklandi. “LOYIHA” yozuvi tasdiqlangandan keyin yo‘qoladi'); };
 DO.amal = async d => {
   const a = d.a, bajar = async m => { await q(sb.rpc('dastur_amal', { did: E.d.id, amal: a, matn: m || null })); E = null; await yilMalumot(); await chiz(); xabar({ topshir: 'Kafedra mudiriga topshirildi', kafedra_tasdiq: 'O‘quv bo‘limiga yuborildi', tasdiq: 'Tasdiqlandi, chop etish mumkin', qaytar: 'O‘qituvchiga qaytarildi' }[a] || 'Bajarildi'); };
   if (a === 'qaytar') return oyna(`<h2>Dasturni qaytarish</h2><label class="f">O‘qituvchi nimani tuzatishi kerak<textarea name="m" rows="4" required></textarea></label>${oxir('Qaytarish', true)}`, f => bajar(f.m));

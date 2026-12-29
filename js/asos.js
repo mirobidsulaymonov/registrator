@@ -17,7 +17,7 @@ const ROL = { talaba: 'Talaba', oqituvchi: 'O‘qituvchi', mudir: 'Kafedra mudir
 
 let sb = null;
 // S — ochiq holat: men, ma’lumotnomalar, tanlangan yil ma’lumotlari
-const S = { men: null, yil: null, reja: [], taq: [], das: [], ish: [], fil: {} };
+const S = { men: null, yil: null, reja: [], taq: [], das: [], ish: [], khol: [], tan: [], top: [], fil: {} };
 const REFS = ['sozlamalar', 'yillar', 'fakultetlar', 'kafedralar', 'yonalishlar', 'fanlar', 'lavozimlar', 'oqituvchilar', 'guruhlar', 'kontingent', 'xonalar', 'vaqtlar'];
 const meyor = k => { const v = top_('sozlamalar', k).qiymat; return v === '' || v == null ? null : Number(v); };
 const ID = {};                                   // ID.fanlar.get(5)
@@ -60,13 +60,15 @@ async function refs(...qaysi) {
   if (!S.yillar.some(y => y.id === S.yil)) S.yil = (S.yillar.find(y => y.joriy) || S.yillar[S.yillar.length - 1])?.id || null;
 }
 async function yilMalumot() {
-  if (!S.yil) { S.reja = []; S.taq = []; S.das = []; S.ish = []; return; }
+  if (!S.yil) { S.reja = []; S.taq = []; S.das = []; S.ish = []; S.khol = []; S.tan = []; S.top = []; return; }
   if (talabami()) return talabaMalumot();
-  const [r, t, d, ish] = await Promise.all([
+  const [r, t, d, ish, kh, tn, tp] = await Promise.all([
     hammasi(() => sb.from('reja').select('*').eq('yil_id', S.yil).order('id')),
     hammasi(() => sb.from('taqsimot').select('*, reja!inner(yil_id)').eq('reja.yil_id', S.yil).order('id')),
     hammasi(() => sb.from('dasturlar').select('id,reja_id,tuzuvchi_id,holat,izoh,ver,chop,muddat,topshirilgan,mudir_vaqt,mudir_kim,bolim_vaqt,bolim_kim,yangilangan,reja!inner(yil_id)').eq('reja.yil_id', S.yil).order('yaratilgan').order('id')),
-    hammasi(() => sb.from('ishlar').select('*').eq('yil_id', S.yil).order('id'))]);
+    hammasi(() => sb.from('ishlar').select('*').eq('yil_id', S.yil).order('id')),
+    ...['kafedra_holat', 'tanishuv'].map(x => hammasi(() => sb.from(x).select('*').eq('yil_id', S.yil).order('id'))), hammasi(() => sb.from('topshiriqlar').select('*').eq('yil_id', S.yil).order('id', { ascending: false }))]);
+  S.khol = kh; S.tan = tn; S.top = tp;
   S.reja = r; S.taq = t; S.das = d; S.ish = ish;
   ID.reja = new Map(r.map(x => [x.id, x]));
   const tq = guruhla(t, x => x.reja_id), ds = new Map(d.map(x => [x.reja_id, x]));
@@ -143,39 +145,66 @@ const SAHIFA = {};                                 // nom -> {t, kim:[rollar], c
 function menyu() {
   const r = S.men.rol, b = bolimmi(), out = [];
   const add = (h, t, n) => out.push([h, t, n]);
+  if (r !== 'talaba') add('bosh', 'Bosh sahifa');
   if (b || r === 'mudir') add('nazorat', 'Soatlar nazorati');
+  if (b) add('talabalar', 'Talabalar');
   if (b) { add('reja', 'O‘quv reja'); add('kafedraga', 'Kafedralarga taqsimlash', S.reja.filter(x => !x.kafedra_id).length); }
+  if (r === 'mudir') add('fantanla', 'Fan tanlash', y0().tanlov ? S.reja.filter(x => !x.kafedra_id).length : 0);
   if (b || r === 'mudir') { const k = mening().kafedra_id; add('oqituvchiga', 'O‘qituvchilarga taqsimlash', S.reja.filter(x => x.kafedra_id && x.qoldi > 0 && (b || x.kafedra_id === k)).length); }
+  if (b || r === 'mudir') add('balans', 'Yuklama balansi');
   if (S.men.oqituvchi_id) add('yuklamam', 'Mening yuklamam', 0);
   if (r === 'talaba') { add('fanlarim', 'Fanlarim'); add('dars', 'Dars jadvali'); }
   add('dasturlar', 'Fan dasturlari', S.das.filter(d => b ? d.holat === 'kafedra_tasdiq' : r === 'mudir' ? d.holat === 'topshirildi' : r === 'oqituvchi' ? d.tuzuvchi_id === S.men.oqituvchi_id && ['biriktirilgan', 'qaytarildi'].includes(d.holat) : false).length);
   if (r !== 'talaba') { add('dars', 'Dars jadvali'); }
   add('jadval', 'O‘quv jarayoni jadvali');
+  if (r !== 'talaba') { add('topshiriq', 'Topshiriqlar', S.top.filter(t => menga(t) ? ['yuborildi', 'qaytarildi'].includes(t.holat) : t.kimdan === S.men.id && t.holat === 'bajarildi').length); add('hisobot', 'Hisobotlar'); }
+  if (b || r === 'mudir') add('taqqos', 'Yillarni solishtirish');
   if (b) add('malumot/fakultetlar', 'Ma’lumotnomalar'); else if (r === 'mudir') add('malumot/oqituvchilar', 'O‘qituvchilar');
   if (b) { add('odamlar', 'Foydalanuvchilar'); add('sozlama', 'Yillar va sozlamalar'); add('jurnal', 'O‘zgarishlar jurnali'); }
   if (r === 'talaba') add('kod', 'Xodimman, kodim bor');
   return out;
 }
+const y0 = () => top_('yillar', S.yil);
 let chizN = 0;
 async function chiz() {
   if (!S.men) return kirishOyna();
   const m = menyu(); const [nom, ...arg] = decodeURIComponent(location.hash.slice(2)).split('/');
-  const bor = m.some(x => x[0].split('/')[0] === nom) || nom === 'dastur' || (nom === 'yuklamam' && arg[0] && S.men.rol !== 'talaba');
+  const bor = m.some(x => x[0].split('/')[0] === nom) || nom === 'dastur' || (nom === 'yuklamam' && arg[0] && S.men.rol !== 'talaba') || (nom === 'yonalish' && bolimmi());
   if (!bor || !SAHIFA[nom]) { const h = '#/' + m[0][0]; if (location.hash !== h) { location.replace(h); return; } }
   const y = top_('yillar', S.yil), n = ++chizN;
   const ichi = await SAHIFA[nom](...arg); if (n !== chizN) return;
   const tep = document.querySelector('.yon')?.scrollLeft || 0;
   $('app').innerHTML = `<div class="qobiq"><nav class="yon" aria-label="Bo‘limlar"><b class="log">O‘quv bo‘limi tizimi</b>
-    ${m.map(([h, t, k]) => `<a href="#/${h}" class="${h.split('/')[0] === (nom === 'dastur' ? 'dasturlar' : nom === 'yuklamam' && arg[0] ? 'oqituvchiga' : nom) ? 'on' : ''}">${esc(t)}${k ? `<i>${k}</i>` : ''}</a>`).join('')}
+    ${m.map(([h, t, k]) => `<a href="#/${h}" class="${h.split('/')[0] === (nom === 'dastur' ? 'dasturlar' : nom === 'yuklamam' && arg[0] ? 'balans' : nom === 'yonalish' ? 'malumot' : nom) ? 'on' : ''}">${esc(t)}${k ? `<i>${k}</i>` : ''}</a>`).join('')}
     <div class="kim"><b>${esc(mening().fio || S.men.fio || S.men.email)}</b><span>${ROL[S.men.rol]}</span> <button data-do="chiq">Chiqish</button></div></nav>
-    <main>${y.yopiq ? '<p class="ogoh">Bu o‘quv yili yopilgan: ma’lumotlar faqat o‘qiladi.</p>' : ''}${ichi}</main></div>`;
+    <main><div class="tepa"><div id="bekor" class="bekor"></div><button class="qong" id="qong" data-do="qong" aria-label="Bildirishnomalar"><span aria-hidden="true">🔔</span></button><div class="pro"><b>${esc(mening().fio || S.men.fio || S.men.email)}</b><small>${ROL[S.men.rol]}</small></div></div>${y.yopiq ? '<p class="ogoh">Bu o‘quv yili yopilgan: ma’lumotlar faqat o‘qiladi.</p>' : ''}${ichi}</main></div>`;
   document.querySelector('.yon').scrollLeft = tep;
-  SAHIFA[nom].keyin?.(...arg);
+  SAHIFA[nom].keyin?.(...arg); bekorKorsat(nom === 'dastur' && typeof E !== 'undefined' && E?.yoz); bilYangila();
 }
 const yilTanla = () => `<select data-do="yil" aria-label="O‘quv yili">${S.yillar.length ? opt([...S.yillar].reverse(), S.yil, x => x.nom + ' o‘quv yili' + (x.joriy ? ' (joriy)' : '')) : '<option>Yil kiritilmagan</option>'}</select>`;
 DO.yil = async (_, b) => { S.yil = +b.value; await yilMalumot(); await chiz(); };
 async function yangila(...r) { if (r.length) await refs(...r); await yilMalumot(); await chiz(); }
 addEventListener('hashchange', () => { if (S.men) band(async () => { await SAQLOV?.(); await chiz(); scrollTo(0, 0); }); });
+let AMAL = 'a0'; const yangiAmal = () => { AMAL = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
+for (const t of ['click', 'submit', 'change']) document.addEventListener(t, yangiAmal, true);
+// ---- oxirgi amalni bekor qilish ----
+const JN = { sozlamalar: 'sozlama', yillar: 'o‘quv yili', fakultetlar: 'fakultet', kafedralar: 'kafedra', yonalishlar: 'yo‘nalish', fanlar: 'fan nomi', lavozimlar: 'lavozim', oqituvchilar: 'o‘qituvchi', guruhlar: 'guruh', kontingent: 'kontingent', reja: 'rejadagi fan', taqsimot: 'o‘qituvchi soati', ishlar: 'darsdan tashqari ish', xonalar: 'auditoriya', vaqtlar: 'dars vaqti', study_calendar: 'o‘quv jarayoni qatori', dars: 'jadvaldagi dars', dasturlar: 'fan dasturi', talabalar: 'talaba ma’lumoti', tahsil: 'talaba', kafedra_holat: 'kafedra tasdig‘i', topshiriqlar: 'topshiriq' }, AN = { I: 'qo‘shildi', U: 'o‘zgartirildi', D: 'o‘chirildi' };
+let OXIR = null;
+async function bekorKorsat(yashir) {
+  const e = $('bekor'); if (!e) return; OXIR = null; e.innerHTML = ''; if (yashir || talabami()) return;
+  const a = await q(sb.rpc('oxirgi_amal')).catch(() => null); if (!a || !$('bekor')) return; OXIR = a;
+  a.t = a.nima.slice(0, 2).map(x => `${x.n > 1 ? x.n + ' ta ' : ''}${JN[x.j] || x.j} ${AN[x.a]}`).join(', ');
+  $('bekor').innerHTML = `<button class="btn sm" data-do="bekor" title="Ctrl+Z">↶ Bekor qilish</button><small>${esc(a.t)}, ${new Date(a.vaqt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</small>`;
+}
+DO.bekor = () => {
+  const a = OXIR; if (!a) throw new Error('Bekor qilinadigan amal yo‘q');
+  const f = async () => {
+    try { await q(sb.rpc('bekor_qil', { g: a.guruh })); }
+    catch (e) { const m = xatoMatn(e); if (/^Internet/.test(m)) throw e; setTimeout(() => oyna(`<h2>Bu amalni qaytarib bo‘lmadi</h2><p>${esc(a.t)}.</p><p class="ogoh">${esc(m)}</p><p>Hech narsa o‘zgarmadi. Uni o‘tkazib yuborsangiz, undan oldingi amalni bekor qilishingiz mumkin.</p>${oxir('O‘tkazib yuborish')}`, async () => { await q(sb.rpc('amal_tashla', { g: a.guruh })); await bekorKorsat(); }), 0); return; }
+    if (typeof E !== 'undefined') E = null; await yangila(...REFS); xabar('Bekor qilindi: ' + a.t); };
+  return a.n > 5 ? sora('Amalni bekor qilish', `Oxirgi amal: ${a.t}. Hammasi avvalgi holatiga qaytadi.`, 'Bekor qilish', f) : f();
+};
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ' && $('dlg').hidden && !e.target.closest?.('input,textarea,select') && !SAQLOV && OXIR) { e.preventDefault(); band(DO.bekor); } });
 let SAQLOV = null;                                 // dastur muharriri: sahifadan chiqishda saqlash
 
 // ---- kirish ----
@@ -225,7 +254,8 @@ async function boshla() {
   if (!SUPABASE_URL || !SUPABASE_KEY) { $('app').innerHTML = '<div class="bosh"><h1>Baza hali ulanmagan</h1><p>config.js fayliga Supabase manzili va Publishable kalitni yozing (YORIQNOMA.md, 3-qadam).</p></div>'; return; }
   if (/^sb_secret_/.test(SUPABASE_KEY) || !/^https?:\/\//.test(SUPABASE_URL)) { $('app').innerHTML = '<div class="bosh"><h1>config.js noto‘g‘ri to‘ldirilgan</h1><p>SUPABASE_URL — https:// bilan boshlanadigan manzil, SUPABASE_KEY — sb_publishable_ bilan boshlanadigan kalit. Secret kalitni bu yerga yozmang; yozib yuborgan bo‘lsangiz, uni Supabase’da o‘chiring.</p></div>'; return; }
   const xh = new URLSearchParams(location.hash.slice(1)); if (xh.get('error')) { history.replaceState(null, '', location.pathname); setTimeout(() => xabar('Havola eskirgan yoki ishlatilgan. Kirib ko‘ring yoki yangi xat so‘rang.', true), 800); }
-  sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  // har bir bosish — bitta amal: bazaga ketgan hamma yozuvlar bitta guruh bo‘lib bekor qilinadi
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: (u, o = {}) => { if ((o.method || 'GET') === 'GET' || !String(u).includes('/rest/')) return fetch(u, o); const h = new Headers(o.headers); h.set('x-amal', AMAL); return fetch(u, { ...o, headers: h }); } } });
   sb.auth.onAuthStateChange((h) => setTimeout(() => band(async () => {
     if (h === 'PASSWORD_RECOVERY') { kRejim = 'yangi'; S.men = null; return kirishOyna(); }
     if (h === 'SIGNED_OUT') { S.men = null; SAQLOV = null; kRejim = 'kir'; return kirishOyna(); }
