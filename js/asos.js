@@ -98,6 +98,11 @@ async function talabaMalumot() {
 const fanN = r => top_('fanlar', r.fan_id).nom || '?';
 const qisqa = s => String(s ?? '').replace(/\s+(kafedrasi|fakulteti)\s*$/i, '');
 const yonN = r => { const y = top_('yonalishlar', r.yonalish_id); return `${y.shifr || ''} ${y.nom || ''}`; };
+// yuklama tarkibi: nima nechaga ko‘paytirilgani ko‘rinib tursin; mustaqil ta’lim alohida, yuklamaga qo‘shilmaydi
+const mustS = r => son(r.mustaqil) * son(r.guruh);
+const tarkib = r => { const k = (n, a, b, i) => son(a) ? [`${n} ${fmt(a)} × ${fmt(b)} ${i} = <b>${fmt(son(a) * son(b))}</b>`] : [], t = (n, a) => son(a) ? [`${n} <b>${fmt(a)}</b>`] : [];
+  return [...(r.oqim_bosh ? ['Ma’ruza boshqa yo‘nalish oqimida'] : k('Ma’ruza', r.maruza, r.oqim, 'oqim')), ...k('Amaliy', r.amaliy, r.guruh, 'guruh'), ...k('Seminar', r.seminar, r.guruh, 'guruh'), ...k('Laboratoriya', r.lab, r.kichik, son(r.kichik) > son(r.guruh) ? 'kichik guruh' : 'guruh'), ...t('Kurs ishi', r.kurs_soat), ...t('Yakuniy nazorat', r.nazorat_soat), ...t('Bitiruv ishi', r.bitiruv_soat), ...t('Boshqa', r.boshqa)]; };
+const tarkibH = r => `${tarkib(r).join(' + ')}${mustS(r) ? `<br>Mustaqil ta’lim ${fmt(r.mustaqil)} × ${fmt(r.guruh)} guruh = <b>${fmt(mustS(r))}</b> (yuklamaga kirmaydi)` : ''}`;
 const rejaIz = r => `${esc(yonN(r))} · ${esc(r.shakl)} · ${r.kurs ? r.kurs + '-kurs, ' : ''}${r.semestr}-semestr`;
 const bolimmi = () => ['oquv_bolimi', 'admin'].includes(S.men?.rol);
 const mening = () => top_('oqituvchilar', S.men?.oqituvchi_id);

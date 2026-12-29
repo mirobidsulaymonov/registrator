@@ -86,3 +86,8 @@ Eski registrator manzilida ochilsin desangiz, `registrator` repozitoriysidagi es
 - *O‘qituvchilarga taqsimlash* → fan → **Laboratoriyani bo‘lish**. Har bir guruhning kichik guruhlariga alohida o‘qituvchi tanlanadi. “Hammasiga birdan” qatori butun ustunni to‘ldiradi.
 - Guruh bir vaqtda bo‘linadi, shuning uchun bitta o‘qituvchi bitta guruhning ikkala kichik guruhini ola olmaydi. Shunday taqsimot tasdiqlashga ham yuborilmaydi.
 - Dars jadvalida kichik guruhlar imkon boricha bir vaqtga, turli xonaga qo‘yiladi: kamida ikkita laboratoriya xonasi kiriting.
+
+## 13. Yuklama qanday hisoblanadi
+Ma’ruza × oqim + (amaliy + seminar) × guruh + laboratoriya × kichik guruh + kurs ishi + nazorat + bitiruv + boshqa. Har bir fan tagida shu hisob yozib turiladi. Mustaqil ta’lim × guruh alohida ko‘rsatiladi va yuklamaga kirmaydi.
+- *Talaba sonidan hisoblash* oynasida “Ma’ruza qanday o‘qiladi”: oqim bilan yoki har guruhga alohida.
+- *Yillar va sozlamalar*: “Yakuniy nazorat: bir guruhga soat” yoki “bir talabaga soat”. Ikkalasi yozilsa, qo‘shiladi.

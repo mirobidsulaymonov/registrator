@@ -11,7 +11,7 @@ insert into public.sozlamalar values
   ('otm','Samarqand davlat veterinariya meditsinasi, chorvachilik va biotexnologiyalar universiteti'),
   ('otm_q','Samarqand davlat veterinariya meditsinasi, chorvachilik va biotexnologiyalar universitetining'),
   ('shahar','Samarqand'),
-  ('guruh_max','25'), ('lab_max','20'), ('oqim_max',''), ('kurs_ishi_norma',''), ('bitiruv_norma',''), ('nazorat_norma',''),
+  ('guruh_max','25'), ('lab_max','20'), ('oqim_max',''), ('kurs_ishi_norma',''), ('bitiruv_norma',''), ('nazorat_norma',''), ('nazorat_guruh',''), ('maruza_hisob','oqim'),
   ('ochiq_dars_norma',''), ('malaka_soat','144'), ('hafta_kunlari','5'), ('hafta_soni','15')
 on conflict do nothing;
 
@@ -608,6 +608,14 @@ create or replace function public.oqim_tuz(y bigint) returns int language plpgsq
 declare k record; r record; mx numeric := nullif(public.meyor('oqim_max'),0); bosh bigint[]; joy numeric[]; i int; topildi boolean; n int := 0; gu record; oq int; s numeric;
 begin
   if not public.bolim() then raise exception E'Ruxsat yo\u2018q'; end if;
+  -- ma'ruza har guruhga alohida o'qiladigan bo'lsa: oqim soni = guruhlar soni, yo'nalishlar birlashmaydi
+  if (select qiymat from public.sozlamalar where kalit = 'maruza_hisob') = 'guruh' then
+    update public.reja set oqim_bosh = null where yil_id = y and oqim_bosh is not null;
+    update public.reja z set oqim = q.c from (select x.id, coalesce(nullif((select count(*) from public.guruhlar g where g.yil_id = y and g.yonalish_id = x.yonalish_id and g.shakl = x.shakl and g.kurs = x.kurs), 0), x.guruh, 1)::int c
+      from public.reja x where x.yil_id = y and x.maruza > 0 and x.xil = 'fan') q
+      where z.id = q.id and z.oqim <> q.c and z.maruza * q.c >= coalesce((select sum(t.soat) from public.taqsimot t where t.reja_id = z.id and t.tur = 'maruza'), 0);
+    get diagnostics n = row_count; return n;
+  end if;
   for k in select fan_id, shakl, semestr, maruza, kafedra_id from public.reja x where yil_id = y and maruza > 0 and xil = 'fan'
       group by 1,2,3,4,5
       having not exists (select 1 from public.reja z join public.taqsimot t on t.reja_id = z.id and t.tur = 'maruza'          -- ma'ruzasi taqsimlangan oqimlarga tegilmaydi
@@ -635,7 +643,7 @@ end $$;
 
 -- Guruh, kichik guruh soni va me'yorli soatlar (me'yor bo'sh bo'lsa, o'sha soatga tegilmaydi)
 create or replace function public.yuklama_hisobla(y bigint) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare r public.reja; g int; kc int; tal int; lm numeric := coalesce(nullif(public.meyor('lab_max'),0), 20); kn numeric := public.meyor('kurs_ishi_norma'); bn numeric := public.meyor('bitiruv_norma'); nn numeric := public.meyor('nazorat_norma'); n int := 0; xato text[] := '{}';
+declare r public.reja; g int; kc int; tal int; lm numeric := coalesce(nullif(public.meyor('lab_max'),0), 20); kn numeric := public.meyor('kurs_ishi_norma'); bn numeric := public.meyor('bitiruv_norma'); nn numeric := public.meyor('nazorat_norma'); ng numeric := public.meyor('nazorat_guruh'); n int := 0; xato text[] := '{}';
 begin
   if not public.bolim() then raise exception E'Ruxsat yo\u2018q'; end if;
   for r in select * from public.reja where yil_id = y order by id loop
@@ -645,7 +653,7 @@ begin
     begin
       update public.reja set guruh = g, kichik = kc,
         kurs_soat = case when kn is not null and xil = 'fan' and trim(coalesce(kurs_ishi,'')) not in ('','-') then round(tal * kn, 1) else kurs_soat end,
-        nazorat_soat = case when nn is not null and xil = 'fan' then round(tal * nn, 1) else nazorat_soat end,
+        nazorat_soat = case when coalesce(nn, ng) is not null and xil = 'fan' then round(coalesce(tal * nn, 0) + coalesce(g * ng, 0), 1) else nazorat_soat end,
         bitiruv_soat = case when bn is not null and xil = 'bitiruv' then round(tal * bn, 1) else bitiruv_soat end
       where id = r.id; n := n + 1;
     exception when others then xato := xato || (public.reja_nomi(r.id) || ': ' || sqlerrm); end;
